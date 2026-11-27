@@ -1,0 +1,80 @@
+{{define "receipt_item_edit"}}
+{{$it := .Item}}{{$page := .Page}}
+<div class="r-item" data-review-item>
+  <div class="r-main">
+    <label class="r-pick" title="Seleccionar para categoría en lote">
+      <input type="checkbox" name="pick_{{$it.ID}}" value="1" data-pick aria-label="Seleccionar {{$it.Name}}">
+    </label>
+    <input class="r-name" type="text" name="name_{{$it.ID}}" value="{{$it.Name}}" maxlength="200" required aria-label="Nombre del producto" title="Nombre">
+    <input class="r-code" type="text" name="code_{{$it.ID}}" value="{{$it.ItemCode}}" maxlength="80" placeholder="código" aria-label="Código en la factura" title="Código en la factura">
+    <input class="r-qty" type="number" name="qty_{{$it.ID}}" value="{{$it.Quantity}}" min="1" step="1" required aria-label="Cantidad" title="Cantidad">
+    <input class="r-unit" type="text" name="unit_{{$it.ID}}" value="{{$it.Unit}}" maxlength="30" placeholder="und" aria-label="Unidad" title="Unidad">
+    <input class="r-money" type="text" name="price_{{$it.ID}}" value="{{priceIn $it.UnitPriceUSDCents}}" inputmode="decimal" placeholder="precio" aria-label="Precio unitario en USD" title="Precio unitario USD">
+    <input class="r-money" type="text" name="line_{{$it.ID}}" value="{{priceIn $it.LineTotalUSDCents}}" inputmode="decimal" placeholder="total" aria-label="Total de línea en USD" title="Total de línea USD">
+    <div class="r-flags">
+      {{if $it.Match}}
+      <span class="tag tag-ok" title="{{$it.Match.Reason}}">{{$it.Match.Score}}%</span>
+      {{else}}
+      <span class="tag">nuevo</span>
+      {{end}}
+      {{if not $it.UnitPriceUSDCents}}<span class="r-noprice">Sin precio</span>{{end}}
+      <label class="r-check" title="Descartar este ítem">
+        <input type="checkbox" name="discard_{{$it.ID}}" value="1"> descartar
+      </label>
+    </div>
+  </div>
+
+  <div class="r-sub">
+    <input class="r-notes" type="text" name="notes_{{$it.ID}}" value="{{$it.Notes}}" maxlength="240" placeholder="notas del ítem" aria-label="Notas del ítem">
+    <select class="r-cat" name="category_{{$it.ID}}" aria-label="Categoría si se crea el producto" title="Categoría si se crea">
+      <option value="">General</option>
+      {{range $page.Categories}}<option value="{{.ID}}"{{if eq .ID $it.CategoryIDValue}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+    <details class="r-link">
+      <summary title="Opciones de vínculo">{{if $it.LinksExisting}}vínculo{{else}}crear{{end}}</summary>
+      <div class="r-link-body" data-link-box>
+        <div class="r-modes">
+          <label class="check-inline">
+            <input type="radio" name="link_action_{{$it.ID}}" value="existing" {{if $it.LinksExisting}}checked{{end}} data-link-mode="existing">
+            <span>Vincular y sumar stock</span>
+          </label>
+          <label class="check-inline">
+            <input type="radio" name="link_action_{{$it.ID}}" value="new" {{if not $it.LinksExisting}}checked{{end}} data-link-mode="new">
+            <span>Crear producto nuevo</span>
+          </label>
+        </div>
+
+        <div class="r-link-existing" data-link-existing>
+          <select name="link_product_{{$it.ID}}" aria-label="Producto del catálogo">
+            <option value="">— Producto del catálogo —</option>
+            {{if $it.Candidates}}
+            <optgroup label="Coincidencias">
+              {{range $it.Candidates}}
+              <option value="{{.ProductID}}"{{if eq .ProductID $it.SelectedLinkProductID}} selected{{end}}>{{.SKU}} · {{.Name}}</option>
+              {{end}}
+            </optgroup>
+            {{end}}
+            <optgroup label="Catálogo">
+              {{range excludeProducts $page.Products $it.Candidates}}
+              <option value="{{.ID}}"{{if eq .ID $it.SelectedLinkProductID}} selected{{end}}>{{.SKU}} · {{.Name}}</option>
+              {{end}}
+            </optgroup>
+          </select>
+          <label class="check-inline">
+            <input type="checkbox" name="update_existing_{{$it.ID}}" value="1" {{if $it.UpdateExisting}}checked{{end}}>
+            <span>Actualizar precio y notas del existente</span>
+          </label>
+          {{if $it.LinkProductSKU}}
+          <span class="muted small">Vinculado a <a class="sku" href="/productos/{{$it.LinkProductIDValue}}">{{$it.LinkProductSKU}}</a></span>
+          {{end}}
+        </div>
+
+        <div class="r-link-new" data-link-new>
+          <span class="muted small">Se creará con la categoría elegida arriba; sin categoría va a <strong>General</strong>.</span>
+          {{if $it.Match}}<span class="muted small">Coincidencia: {{$it.Match.SKU}} · {{$it.Match.Reason}}</span>{{end}}
+        </div>
+      </div>
+    </details>
+  </div>
+</div>
+{{end}}

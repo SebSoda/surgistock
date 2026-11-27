@@ -1,0 +1,67 @@
+{{define "content"}}
+<div class="page page-tight">
+  <div class="page-head tight">
+    <div>
+      <h1>Documentos</h1>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-soft btn-sm" href="/por-pedir">Por pedir</a>
+      <a class="btn btn-soft btn-sm" href="/cuentas-por-cobrar">Por cobrar</a>
+      <a class="btn btn-soft btn-sm" href="/libros/ventas.csv">Libro de ventas</a>
+      {{if .User.CanWriteBilling}}<a class="btn btn-primary btn-sm" href="/documentos/nuevo">+ Cotización / factura</a>{{end}}
+    </div>
+  </div>
+
+  <form method="get" action="/documentos" class="card card-tight filters">
+    <div class="filter-bar">
+      <div class="search">
+        <input type="search" name="q" value="{{.Filter.Query}}" placeholder="Número, cliente o nota…">
+        <button class="btn btn-primary btn-sm" type="submit">Buscar</button>
+      </div>
+      <div class="toolbar">
+        <select name="tipo">
+          <option value="">Todos los tipos</option>
+          <option value="presupuesto" {{if eq .Filter.DocType "presupuesto"}}selected{{end}}>Cotizaciones</option>
+          <option value="nota_entrega" {{if eq .Filter.DocType "nota_entrega"}}selected{{end}}>Notas de entrega</option>
+          <option value="factura" {{if eq .Filter.DocType "factura"}}selected{{end}}>Facturas internas</option>
+          <option value="nota_credito" {{if eq .Filter.DocType "nota_credito"}}selected{{end}}>Notas de crédito</option>
+        </select>
+        <select name="estado">
+          <option value="">Todos los estados</option>
+          <option value="borrador" {{if eq .Filter.Status "borrador"}}selected{{end}}>Borradores</option>
+          <option value="emitida" {{if eq .Filter.Status "emitida"}}selected{{end}}>Emitidos</option>
+          <option value="pagada" {{if eq .Filter.Status "pagada"}}selected{{end}}>Pagados</option>
+          <option value="anulada" {{if eq .Filter.Status "anulada"}}selected{{end}}>Anulados</option>
+        </select>
+        <button class="btn btn-soft btn-sm" type="submit">Filtrar</button>
+      </div>
+    </div>
+  </form>
+
+  <section class="card card-tight table-card">
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead>
+          <tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Tipo</th><th>Estado</th><th class="right">Total</th><th class="right">Saldo</th><th>Fiscal</th></tr>
+        </thead>
+        <tbody>
+          {{range .Documents}}
+          <tr>
+            <td><a class="mono" href="/documentos/{{.ID}}">{{.InternalNumber}}</a></td>
+            <td class="small">{{if .IssuedAt}}{{date .IssuedAt}}{{else}}{{date .CreatedAt}}{{end}}</td>
+            <td>{{if .CustomerName}}{{.CustomerName}}{{else}}<span class="muted">Consumidor final</span>{{end}}</td>
+            <td class="small">{{docLabel .DocType}}</td>
+            <td><span class="tag {{if eq .Status "anulada"}}danger-tag{{else if eq .Status "pagada"}}tag-ok{{else if eq .Status "emitida"}}tag-primary{{end}}">{{docStatus .Status}}</span></td>
+            <td class="right mono">${{money .TotalUSD}}</td>
+            <td class="right mono">{{if gt .BalanceUSD 0}}<strong>${{money .BalanceUSD}}</strong>{{else}}<span class="muted">—</span>{{end}}</td>
+            <td class="small">{{if .IsFiscal}}<span class="tag tag-ok">{{.FiscalControl}}</span>{{else}}<span class="tag">no fiscal</span>{{end}}</td>
+          </tr>
+          {{else}}
+          <tr><td colspan="8" class="muted small">Sin documentos para los filtros seleccionados.</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{{end}}

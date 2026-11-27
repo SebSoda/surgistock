@@ -1,0 +1,339 @@
+================================================================================
+SURGISTOCK — PLAN DE IMPLEMENTACIÓN POR FASES
+Documento de reanudación. Última actualización: 2026-11-17
+================================================================================
+
+Este archivo describe el objetivo, las decisiones ya cerradas, el estado del
+repositorio y el trabajo pendiente fase por fase. Si retomas el proyecto, lee
+"Estado actual" y "Cómo reanudar" antes de tocar código.
+
+--------------------------------------------------------------------------------
+1. OBJETIVO
+--------------------------------------------------------------------------------
+
+Convertir SurgiStock (hoy inventario local monousuario) en un sistema
+multiusuario de administración, inventario y facturación para un grupo médico
+enfocado en productos quirúrgicos, desplegado en LAN y accedido en remoto por
+VPN.
+
+Restricciones permanentes:
+- Backend Go + SQLite + plantillas server-side. Sin SPA. Sin Postgres por ahora.
+- El flujo crítico (producto, stock, importación, documento) funciona sin JS.
+  JS es mejora progresiva; se permite cualquier librería vendorizada.
+- Sin CDN ni recursos externos: todo embebido con go:embed.
+- Dinero en centavos int64. Fechas RFC3339 UTC.
+- Nada de secretos hardcodeados ni en texto plano.
+
+--------------------------------------------------------------------------------
+2. DECISIONES CERRADAS
+--------------------------------------------------------------------------------
+
+Stack
+- Go 1.26.x, modernc.org/sqlite, html/template. Sin HTMX: formularios SSR y
+  mejoras progresivas puntuales en app.js.
+- SQLite WAL, una conexión de escritura. Lecturas con pool separado (Fase 2).
+- Frontend: SSR es la fuente de verdad. Alpine.js/Chart.js vendorizados cuando
+  aporten valor. PDF canónico generado en Go, no en el navegador.
+
+Seguridad y despliegue
+- TLS obligatorio. Caddy con `tls internal` delante del binario Go.
+- Go escucha SOLO en 127.0.0.1:8080. Nadie llega al puerto directamente.
+- Acceso remoto por VPN de la organización.
+- Fase 1: login local, sesiones con token hasheado, RBAC por ruta, CSRF y
+  auditoría atribuible.
+- Roles con funciones por defecto: Socio (todo), Almacén (inventario y compras),
+  Facturación (documentos y cobranza) y Doctor (consulta sin costos). Sin 2FA,
+  sin códigos de recuperación y sin bloqueo por intentos.
+- Bootstrap: en base vacía se crea `admin` / `admin` (Socio). Es una credencial
+  de arranque para LAN/VPN; se cambia en «Mi cuenta».
+- Sesiones: token aleatorio en cookie `HttpOnly`; en la base solo se guarda su
+  SHA-256, con vencimiento absoluto de 12 h. La tabla `sessions` se toca en
+  login/logout/revocación.
+
+Fiscal (Venezuela)
+- Un solo local / un solo establecimiento / una sola serie fiscal.
+- Se prepara para máquina fiscal o imprenta digital, pero NO se simula validez.
+  Mientras no haya sello: "Nota de entrega / documento interno".
+- Doble numeración: correlativo interno + número de control fiscal.
+- IVA general 16% (1600 bp) configurable en datos, no en código.
+- Tratamiento fiscal por producto en tabla `tax_kinds`:
+    gravado | exento | exonerado
+  (se descarta `no_sujeto`; si se necesita, se agrega como fila).
+- En la UI interna cada estado se muestra por su nombre (Exento / Exonerado).
+  En el documento impreso, exento Y exonerado llevan "(E)"; el exonerado
+  conserva además la referencia al decreto.
+- Precio de venta por defecto SIN IVA; el IVA se agrega al final.
+  Modo "IVA incluido" disponible por documento (despeja la base, nunca
+  recalcula al reabrir).
+- Base imponible SIEMPRE sin IVA. Redondeo por línea + ajuste de redondeo
+  a nivel documento.
+- Documento fiscal en Bs. a tasa BCV del día de emisión (congelada).
+  Contabilidad operativa en USD.
+- IGTF 3% (300 bp): apagado por defecto (`igtf_agent_enabled = false`).
+  Se modela a nivel de PAGO, no de venta. Solo aplica a pagos en divisas y
+  solo si el negocio es sujeto pasivo especial. Se activa en Ajustes con
+  confirmación explícita y no recalcula pagos ya registrados.
+- Retención indefinida: ningún documento emitido se borra. Anulación =
+  nota de crédito con relación al documento original.
+- Libros de Ventas y Compras exportables por mes, separando gravado /
+  exento / exonerado.
+
+Inventario
+- Lote con costo propio y snapshot de costo/precio en cada movimiento (Fase 2).
+- FEFO multi-lote real en salidas; bloqueo duro de lotes vencidos.
+- Ubicaciones internas (Almacén Central, Esterilización, Quirófano) se
+  mantienen, pero NO son establecimientos fiscales.
+
+--------------------------------------------------------------------------------
+3. ESTADO ACTUAL DEL REPOSITORIO (al cierre de esta sesión)
+--------------------------------------------------------------------------------
+
+Funcional ya implementado:
+- Catálogo con SKU anticolisión, jerarquía de categorías, compatibilidad.
+- Libro mayor inmutable + saldo materializado en la misma transacción.
+- Imágenes de producto (máx. 6, 5 MB, sniffing real).
+- Importación de recibos con Gemini, fallback de modelos, progreso en vivo,
+  revisión editable, matching de duplicados, confirmación con entrada de stock.
+- Revisión de factura compacta y categorías masivas.
+- Rediseño visual completo (referencia Invenza): sidebar, header, tema oscuro.
+
+Fase 0 aplicada: contención, cifrado, respaldos, rutas absolutas.
+Fase 1 aplicada: login, sesiones, roles por defecto, CSRF, auditoría y usuarios.
+Fase 2 aplicada: costos por lote, conversión de moneda, FEFO, IVA por producto,
+alertas de vencimiento y ajustes fiscales.
+Fase 3 aplicada: clientes, documentos internos, pagos, cartera y libros.
+Pendiente de fases posteriores: ver secciones 8 y 9.
+
+--------------------------------------------------------------------------------
+4. FASE 0 — CONTENCIÓN (2–3 días)
+--------------------------------------------------------------------------------
+
+Objetivo: eliminar los riesgos que ya se materializaron (base duplicada, key
+expuesta) y dejar la base lista para autenticación.
+
+Checklist:
+[x] Rutas absolutas e independientes del cwd.
+    - SURGISTOCK_DATA_DIR (raíz de datos).
+    - Detección automática: sube buscando go.mod con "module surgistock";
+      si no, usa el directorio del ejecutable (o su padre si está en bin/).
+    - SURGISTOCK_DB y SURGISTOCK_UPLOADS relativas se resuelven contra dataDir.
+[x] Eliminar bin/ con ejecutables y base duplicada. bin/ sigue en .gitignore.
+[x] Cifrado AES-256-GCM de la API key de Gemini.
+    - Clave maestra local automática en <dataDir>/master.key; se genera en el
+      primer arranque. SURGISTOCK_MASTER_KEY sigue disponible como override
+      opcional (64 hex, base64 o frase).
+    - Formato almacenado: enc:v1:<base64(nonce||ciphertext)>.
+    - Migración controlada de valores en texto plano al arrancar, seguida de
+      VACUUM + checkpoint(TRUNCATE) para que el texto plano no sobreviva en
+      páginas libres del archivo SQLite.
+    - Sin fallback silencioso a texto plano.
+[x] Respaldo diario cifrado con VACUUM INTO.
+    - Destino: <dataDir>/backups/surgistock-AAAAMMDD-HHMMSS.ffffff.db.enc
+    - Cifrado por bloques de 1 MiB con SHA-256 final: detecta truncación y
+      alteración, no solo corrupción.
+    - Retención configurable (por defecto 7).
+    - SIN endpoint de descarga hasta que exista login (Fase 1).
+[x] Cabeceras de seguridad y límites de body.
+    - CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy,
+      Permissions-Policy. Nada de scripts inline (theme.js externo).
+    - MaxBytesReader: 1 MB general, 8 MB imágenes, 24 MB importaciones.
+[x] Trazabilidad de la cabecera de factura tras confirmar.
+    - Se mantiene editable (requisito de producto).
+    - Se registra snapshot antes/después y acción update_header_post_confirm.
+      (La inmutabilidad dura se aplicará a documentos fiscales en Fase 3.)
+[x] Caddy + TLS documentado. El binario escucha solo en loopback.
+[x] README, .env.example y Makefile actualizados.
+
+Criterios de aceptación verificados:
+1. Arranque desde cualquier directorio usa la misma ruta de datos.
+2. Sin SURGISTOCK_MASTER_KEY se genera <dataDir>/master.key y el arranque
+   continúa; no se pide ninguna clave para entrar.
+3. La key se guarda cifrada y se descifra solo al llamar a Gemini.
+4. El log no contiene material de la key.
+5. go build, go vet, go test ./... y node --check en verde.
+
+--------------------------------------------------------------------------------
+5. FASE 1 — IDENTIDAD, ROLES Y AUDITORÍA (1–2 semanas)
+--------------------------------------------------------------------------------
+
+Checklist:
+[x] Migración 0007: users, sessions y auditoría atribuible.
+[x] Migración 0010: retira 2FA, códigos de recuperación, intentos de acceso y
+    cambio obligatorio de contraseña.
+[x] Hash argon2id (golang.org/x/crypto/argon2) con parámetros versionados.
+[x] Login/logout, cambio de contraseña propio y reseteo por Socio.
+[x] Cookie de sesión HttpOnly, Secure con TLS, SameSite=Lax, 12 h absolutas.
+    En la base solo vive el SHA-256 del token.
+[x] Sin bloqueo por intentos: acceso directo usuario + contraseña.
+[x] RBAC por capacidad (middleware requirePermission) con roles por defecto:
+      Socio        -> todo
+      Doctor       -> catálogo en lectura (sin costos ni edición)
+      Almacén      -> catálogo, stock, categorías, importaciones
+      Facturación  -> documentos, clientes y cobranza; catálogo/importaciones
+                      en lectura
+[x] CSRF por sesión con cookie + validación de Origin. Se eligió
+    double-submit cookie en lugar de campos ocultos para que todos los
+    formularios sigan funcionando sin JavaScript.
+[x] user_id, ip y user_agent en audit_log; user_id en stock_movements.
+[x] Visor de auditoría filtrable en /auditoria (Socio).
+[x] Gestión de usuarios en /usuarios: alta, reset de clave, activar/desactivar.
+[x] Endpoint de descarga de respaldos en /respaldo (Socio).
+[x] Bootstrap del primer Socio al arrancar: admin/admin en base vacía.
+[x] Tests: login correcto/incorrecto, CSRF, matriz de permisos, auditoría
+    atribuible, bootstrap admin/admin y concurrencia sobre el último ítem.
+
+Pendiente de una fase posterior:
+[ ] Lista de precios y permisos por documento (Fase 3).
+
+--------------------------------------------------------------------------------
+6. FASE 2 — COSTOS CORRECTOS Y SALIDAS (1–2 semanas)
+--------------------------------------------------------------------------------
+
+Checklist:
+[x] Migración 0008: lots.unit_cost_usd_cents,
+    stock_movements.unit_cost_usd_cents/unit_price_usd_cents,
+    products.tax_kind/tax_note, tabla tax_kinds,
+    receipt_imports.exchange_rate_micros y settings fiscales.
+[x] UpdateProductFromReceipt escribe COSTO; el precio de venta nunca se toca.
+[x] Los productos nuevos importados nacen con costo y sin precio de venta.
+[x] Conversión de moneda de compra con la tasa histórica del recibo
+    (Bs/USD), guardando la tasa aplicada en la importación.
+[x] FEFO multi-lote automático en salidas: reparte del vencimiento más
+    próximo al más lejano y registra un movimiento por lote.
+[x] Bloqueo duro de lotes vencidos en salidas comerciales (ErrExpiredLot).
+[x] Alertas de vencimiento 30/60/90 días en el dashboard.
+[x] La confirmación de recibo crea lote cuando el producto lo controla.
+[x] tax_kind por producto (gravado/exento/exonerado) con validación y UI;
+    marca (E) reservada para el documento de la Fase 3.
+[x] Ajustes de IVA/IGTF: precio por defecto sin IVA, IGTF apagado,
+    tasa configurable, toggle solo Socio.
+[x] Tests de conversión VES, costo vs precio, FEFO, bloqueo de vencidos,
+    tax_kind y stock inicial con lote obligatorio.
+[ ] Pool de lectura separado: se pospone a la fase de reportes.
+    Hoy la única conexión serializa todo; con el volumen actual es aceptable.
+
+Corrección incluida:
+[x] Orden de tasas por julianday: los timestamps con y sin fracción de
+    segundo se comparaban como texto y la tasa nueva podía quedar "antes"
+    que la semilla. Afectaba a CurrentRate y al histórico.
+
+--------------------------------------------------------------------------------
+7. FASE 3 — FACTURACIÓN Y COBRANZA (4–5 semanas)
+--------------------------------------------------------------------------------
+
+Checklist:
+[x] Migración 0009: customers, document_series, documents, document_lines,
+    document_relations, payments, fiscal_events y stock_movements.document_id.
+[x] Clientes: paciente / clínica / aseguradora, RIF normalizado y validado
+    (estructura obligatoria; el dígito verificador se avisa si no cuadra).
+[x] Presupuestos, notas de entrega y facturas internas con numeración propia
+    por serie (PRE/NE/FAC/NC) y correlativo atómico.
+[x] Documentos inmutables una vez emitidos: se anulan con nota de crédito.
+[x] Emisión descuenta stock con FEFO dentro de la misma transacción y deja
+    `document_id` en cada movimiento.
+[x] Anulación devuelve el stock a los lotes originales, no a un lote genérico.
+[x] IVA dual: base sin IVA por defecto, captura con IVA incluido por documento.
+[x] Snapshot JSON y datos del cliente congelados en el documento.
+[x] Pagos multimoneda con tasa congelada, saldo y estado automático.
+[x] IGTF a nivel de pago, apagado por defecto, activable en Ajustes.
+[x] Cuentas por cobrar y libros de Ventas/Compras en CSV (con BOM y
+    neutralización de fórmulas).
+[x] Impresión/PDF desde el navegador con hoja dedicada y CSS de impresión.
+[x] Interfaz compactada: menos relleno, tablas más densas, acciones agrupadas.
+[x] Tests: IVA inclusivo/exclusivo, presupuesto sin stock, emisión + anulación
+    con retorno al lote, pagos + IGTF + saldo, RBAC y flujo web completo.
+
+Pendiente de una siguiente iteración:
+[ ] Proveedor fiscal real (imprenta digital o máquina). La interfaz
+    FiscalProvider y la tabla fiscal_events están listas; hoy todo queda en
+    `fiscal_status = no_fiscal`.
+[ ] PDF generado en Go (hoy se usa la impresión del navegador; el snapshot
+    JSON es la fuente de verdad y no depende del PDF).
+[ ] Reserva temporal de stock en presupuestos.
+[ ] Cuentas por pagar de proveedores (hoy solo existe el Libro de Compras).
+[ ] Notas de débito y pagos parciales con retención de IVA.
+
+--------------------------------------------------------------------------------
+8. FASE 4 — OPERACIÓN QUIRÚRGICA (2–3 semanas)
+--------------------------------------------------------------------------------
+
+Checklist:
+[ ] Consignación a quirófano: salida reservada, retorno parcial, liquidación.
+[ ] Kits / BOM con verificación de componentes.
+[ ] Número de serie / UDI además del lote.
+[ ] Campos regulatorios: registro sanitario, fabricante, esterilización.
+[ ] Recall inverso: lote/serie -> pacientes/doctores/documentos/almacén.
+[ ] Traslados internos entre ubicaciones (sin afectar compras/ventas).
+
+--------------------------------------------------------------------------------
+9. DEUDA TÉCNICA CONOCIDA
+--------------------------------------------------------------------------------
+
+- El repositorio no es git; antes de Fase 1 conviene `git init` y commit base.
+- legacy-react/ se conserva como referencia. Archivarlo antes de Fase 1.
+- Imágenes de productos con soft delete no se recolectan (GC pendiente).
+- `bin/` se elimina en Fase 0; el Makefile sigue compilando ahí a propósito,
+  pero la app resuelve datos al directorio padre de bin/.
+- No hay CI. Añadir workflow con build/vet/test antes de Fase 1.
+- El servidor no aplica HSTS (lo hace Caddy). Ver deploy/Caddyfile.
+
+--------------------------------------------------------------------------------
+10. CÓMO REANUDAR
+--------------------------------------------------------------------------------
+
+Variables de entorno:
+  SURGISTOCK_MASTER_KEY   opcional; si falta se usa <dataDir>/master.key, que
+                          se genera automáticamente en el primer arranque.
+  SURGISTOCK_ADMIN_USER   usuario inicial (por defecto admin), solo si no hay
+                          cuentas.
+  SURGISTOCK_ADMIN_PASSWORD  contraseña inicial; por defecto admin. Se debe
+                          cambiar al entrar.
+  SURGISTOCK_DATA_DIR     opcional; raíz de datos (db, uploads, backups).
+  SURGISTOCK_DB           opcional; si es relativa se resuelve contra dataDir.
+  SURGISTOCK_UPLOADS      opcional; idem.
+  SURGISTOCK_ADDR         opcional; por defecto 127.0.0.1:8080.
+  SURGISTOCK_SEED         opcional; true|false.
+
+Clave maestra:
+  No hace falta generarla. El primer arranque crea <dataDir>/master.key con
+  permisos restringidos y la reutiliza. Si se define SURGISTOCK_MASTER_KEY,
+  esa clave tiene prioridad. Conservar master.key: sin ella no se pueden
+  descifrar los respaldos ni la API key guardada.
+
+Arranque en desarrollo (PowerShell):
+  go run ./cmd/server
+
+Arranque en producción:
+  1. Ejecutar bin/surgistock.exe (la clave local se crea sola).
+  2. Levantar Caddy con deploy/Caddyfile (TLS interno).
+  3. Abrir https://<host-o-ip> y verificar /healthz.
+
+Comandos de verificación:
+  go build ./...
+  go vet ./...
+  go test -count=1 ./...
+  node --check internal/web/static/app.js
+  node --check internal/web/static/theme.js
+
+Puntos de entrada:
+  cmd/server/main.go            arranque, cifrado, respaldos, apagado
+  internal/config/config.go     rutas absolutas y variables de entorno
+  internal/secret/cipher.go     AES-256-GCM (strings y archivos)
+  internal/auth/                argon2id y tokens
+  internal/store/users.go       usuarios, sesiones, auditoría
+  internal/service/auth.go      login, sesiones, usuarios y bootstrap
+  internal/service/backup.go    VACUUM INTO + cifrado + retención
+  internal/web/auth.go          middleware de sesión, CSRF y RBAC
+  internal/web/server.go        rutas, CSP, límites de body
+  internal/service/receipts.go  importación, cabecera, key de Gemini
+
+Próximo paso al reanudar:
+  Implementar el proveedor fiscal real sobre documents/payments y añadir
+  cuentas por pagar. La numeración interna, el IVA dual, el (E), el IGTF por
+  pago, la anulación con nota de crédito y los libros ya están operativos.
+  Antes de conectar la imprenta digital, validar el formato exacto del
+  documento y del Libro de Ventas con la contadora.
+
+================================================================================
+FIN DEL DOCUMENTO
+================================================================================

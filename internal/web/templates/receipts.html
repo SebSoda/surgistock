@@ -1,0 +1,64 @@
+{{define "content"}}
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1>Importaciones</h1>
+    </div>
+    {{if .User.CanWriteReceipts}}<a class="btn btn-primary btn-sm" href="/importaciones/nuevo">+ Importar recibo</a>{{end}}
+  </div>
+
+  {{if .Imports}}
+  <section class="card card-tight table-card">
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead>
+          <tr>
+            <th>Foto</th>
+            <th>Estado</th>
+            <th>Proveedor</th>
+            <th>Fecha</th>
+            <th>Ítems</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Imports}}
+          <tr>
+            <td>
+              {{if .ImagePaths}}
+              <a href="/importaciones/{{.ID}}" class="thumb-sm" title="Ver importación">
+                <img src="/uploads/{{index .ImagePaths 0}}" alt="Foto del recibo" loading="lazy">
+              </a>
+              {{else}}
+              <span class="thumb-sm thumb-empty">S+</span>
+              {{end}}
+            </td>
+            <td>
+              {{if .Processing}}
+              <span class="tag import-status status-pendiente">procesando · {{.Progress}}%</span>
+              {{else}}
+              <span class="tag import-status status-{{.Status}}">{{.Status}}</span>
+              {{end}}
+            </td>
+            <td>
+              {{if .Vendor}}{{.Vendor}}{{else}}<span class="muted">—</span>{{end}}
+              {{if .InvoiceNumber}}<div class="muted small mono">{{.InvoiceNumber}}</div>{{end}}
+            </td>
+            <td>{{if .ReceiptDate}}{{date .ReceiptDate}}{{else}}<span class="muted small">{{datetime .CreatedAt}}</span>{{end}}</td>
+            <td>{{.ProductCount}}</td>
+            <td class="cell-actions"><a class="link" href="/importaciones/{{.ID}}">Abrir</a></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{else}}
+  <section class="card empty">
+    <p><strong>Aún no hay importaciones.</strong></p>
+    <p class="muted small">Sube fotos de un recibo y Gemini extraerá la factura para revisarla antes de confirmar.</p>
+    {{if .User.CanWriteReceipts}}<a class="btn btn-primary btn-sm" href="/importaciones/nuevo">Importar el primer recibo</a>{{end}}
+  </section>
+  {{end}}
+</div>
+{{end}}

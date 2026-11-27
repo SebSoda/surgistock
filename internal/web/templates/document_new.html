@@ -1,0 +1,107 @@
+{{define "content"}}
+<div class="page page-tight">
+  <div class="page-head tight">
+    <div>
+      <h1>Nueva cotización / factura</h1>
+    </div>
+  </div>
+
+  {{if .Error}}<div class="flash flash-err" role="alert">{{.Error}}</div>{{end}}
+
+  <form method="post" action="/documentos" class="stack">
+    <section class="card card-tight">
+      <div class="dense-grid">
+        <label class="field span-3"><span>Tipo</span>
+          <select name="doc_type" required>
+            <option value="presupuesto">Cotización · no descuenta stock</option>
+            <option value="factura">Factura interna · descuenta stock</option>
+            <option value="nota_entrega">Nota de entrega · descuenta stock</option>
+          </select>
+        </label>
+        <label class="field span-6"><span>Cliente / solicitante</span>
+          <select name="customer_id">
+            <option value="">Consumidor final</option>
+            {{range .Customers}}<option value="{{.ID}}">{{.Name}}{{if .TaxID}} · {{.TaxID}}{{end}}</option>{{end}}
+          </select>
+        </label>
+        <label class="field span-3"><span>Precios</span>
+          <label class="check-inline"><input type="checkbox" name="include_tax"> Incluyen IVA</label>
+        </label>
+        <label class="field span-3"><span>Fecha de operación (opcional)</span>
+          <input type="date" name="operation_date"></label>
+        <label class="field span-3"><span>Entrega estimada de bajo pedido</span>
+          <input type="date" name="backorder_eta"></label>
+        <label class="field span-6"><span>Notas</span>
+          <input name="notes" placeholder="Procedimiento, orden de compra, observaciones…"></label>
+      </div>
+      <p class="hint">La cotización no toca inventario. La factura y la nota de entrega descuentan stock al emitir. Si falta un producto, márcalo «Bajo pedido» o guarda el documento como borrador para reintentar cuando llegue.</p>
+    </section>
+
+    <section class="card card-tight">
+      <div class="card-head">
+        <h2 class="card-title">Líneas</h2>
+        <button class="btn btn-soft btn-sm" type="button" data-add-line>+ Añadir línea</button>
+      </div>
+      <div class="table-scroll">
+        <table class="table compact doc-lines" data-doc-lines>
+          <thead>
+            <tr>
+              <th style="width:110px">Tipo</th>
+              <th style="width:26%">Producto</th>
+              <th>Descripción</th>
+              <th style="width:64px">Cant.</th>
+              <th style="width:92px">Precio</th>
+              <th style="width:92px">Desc.</th>
+              <th style="width:100px">IVA</th>
+              <th style="width:110px">Entrega</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range $i := seq .DefaultRows}}
+            <tr>
+              <td>
+                <select name="item_kind" class="line-kind">
+                  <option value="product">Producto</option>
+                  <option value="service">Servicio</option>
+                  <option value="other">Otro</option>
+                </select>
+              </td>
+              <td>
+                <select name="product_id">
+                  <option value="">— Seleccionar producto —</option>
+                  {{range $.Products}}<option value="{{.ID}}" data-price="{{if .PriceUSDCents}}{{moneyPtr .PriceUSDCents}}{{end}}" data-desc="{{.Name}}" data-stock="{{.Stock}}">{{.SKU}} · {{.Name}} · {{if gt .Stock 0}}{{.Stock}} disp.{{else}}sin stock{{end}}</option>{{end}}
+                </select>
+                <span class="line-stock"></span>
+              </td>
+              <td><input name="description" placeholder="Descripción o servicio"></td>
+              <td><input type="number" name="qty" value="1" min="1"></td>
+              <td><input name="price" inputmode="decimal" placeholder="0.00"></td>
+              <td><input name="discount" inputmode="decimal" placeholder="0.00"></td>
+              <td>
+                <select name="tax_kind" title="Solo aplica a servicios; los productos usan su IVA de la ficha">
+                  <option value="gravado">Gravado</option>
+                  <option value="exento">Exento</option>
+                  <option value="exonerado">Exonerado</option>
+                </select>
+              </td>
+              <td>
+                <select name="fulfillment" title="Bajo pedido: se factura ahora y se entrega cuando llegue">
+                  <option value="stock">Stock</option>
+                  <option value="backorder">Bajo pedido</option>
+                </select>
+              </td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">Las filas vacías se ignoran. Una línea de producto exige producto; para mano de obra o servicios cambia el tipo a «Servicio» y deja el producto vacío. El IVA de una línea de producto sale de su ficha.</p>
+    </section>
+
+    <div class="form-actions">
+      <a class="btn btn-soft" href="/documentos">Cancelar</a>
+      <button class="btn btn-primary" type="submit">Guardar documento</button>
+    </div>
+  </form>
+</div>
+{{end}}

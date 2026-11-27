@@ -1,0 +1,21 @@
+{{define "auth_content"}}
+<section class="auth-card">
+  <h1>Iniciar sesión</h1>
+
+  {{if .Error}}
+  <div class="flash flash-err" role="alert">{{.Error}}</div>
+  {{end}}
+
+  <form method="post" action="/login" class="stack">
+    <label class="field">
+      <span>Usuario</span>
+      <input type="text" name="username" value="{{.Username}}" autocomplete="username" autofocus required>
+    </label>
+    <label class="field">
+      <span>Contraseña</span>
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button class="btn btn-primary btn-block" type="submit">Entrar</button>
+  </form>
+</section>
+{{end}}

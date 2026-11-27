@@ -1,0 +1,42 @@
+{{define "content"}}
+<div class="page page-tight">
+  <div class="page-head tight">
+    <div><h1>Por pedir</h1></div>
+    <div class="page-actions">
+      <a class="btn btn-soft btn-sm" href="/documentos">Documentos</a>
+    </div>
+  </div>
+
+  <section class="card card-tight table-card">
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead>
+          <tr><th>Documento</th><th>Cliente</th><th>Producto</th><th class="right">Pendiente</th><th>Entrega estimada</th><th>Operación</th><th></th></tr>
+        </thead>
+        <tbody>
+          {{range .Backorders}}
+          <tr>
+            <td><a class="mono" href="/documentos/{{.DocumentID}}">{{.DocumentNumber}}</a></td>
+            <td>{{if .CustomerName}}{{.CustomerName}}{{else}}<span class="muted">Consumidor final</span>{{end}}</td>
+            <td>{{.ProductName}}{{if .ProductSKU}}<div class="small muted mono">{{.ProductSKU}}</div>{{end}}</td>
+            <td class="right mono"><strong>{{.Pending}}</strong></td>
+            <td>{{if .ExpectedAt}}{{dateOnly .ExpectedAt}}{{else}}—{{end}}</td>
+            <td>{{if .OperationDate}}{{dateOnly .OperationDate}}{{else}}—{{end}}</td>
+            <td class="cell-actions">
+              {{if or $.User.CanWriteBilling $.User.CanWriteInventory}}
+              <form method="post" action="/por-pedir/{{.ID}}/completar" class="inline-form">
+                <input type="number" name="quantity" min="1" max="{{.Pending}}" value="{{.Pending}}" style="width:76px" aria-label="Cantidad recibida">
+                <button class="btn btn-primary btn-sm" type="submit">Recibir</button>
+              </form>
+              {{end}}
+            </td>
+          </tr>
+          {{else}}
+          <tr><td colspan="7" class="muted small">No hay productos pendientes de entrega.</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{{end}}

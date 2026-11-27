@@ -1,0 +1,128 @@
+{{define "content"}}
+<div class="page narrow">
+  <a class="link back" href="/">← Volver al catálogo</a>
+  <div class="page-head tight">
+    <div>
+      <h1>Registrar producto</h1>
+    </div>
+  </div>
+
+  {{with .Errors.general}}<div class="flash flash-err">{{.}}</div>{{end}}
+
+  <form method="post" action="/productos" class="stack">
+    <section class="card">
+      <h2 class="card-title">Datos del producto</h2>
+      <div class="field-row">
+        <label class="field">
+          <span>Nombre / descripción <b class="req">*</b></span>
+          <input type="text" name="name" value="{{.Form.Name}}" required placeholder="Ej. Electric handpiece">
+          {{with .Errors.name}}<em class="field-error">{{.}}</em>{{end}}
+        </label>
+        <label class="field">
+          <span>SKU (vacío = automático)</span>
+          <input type="text" name="sku" value="{{.Form.SKU}}" class="mono" placeholder="EP-PM-1000">
+          {{with .Errors.sku}}<em class="field-error">{{.}}</em>{{end}}
+        </label>
+      </div>
+      <label class="field">
+        <span>Categoría <b class="req">*</b></span>
+        <select name="category_id" required>
+          <option value="">— Seleccionar —</option>
+          {{range .Categories}}
+          <option value="{{.ID}}" {{if eq $.Form.CategoryID .ID}}selected{{end}}>{{.Label}}</option>
+          {{end}}
+        </select>
+        {{with .Errors.category}}<em class="field-error">{{.}}</em>{{end}}
+      </label>
+      <div class="field-row three">
+        <label class="field">
+          <span>Cantidad inicial <b class="req">*</b></span>
+          <input type="number" name="stock" min="0" value="{{.Form.Stock}}" required>
+          {{with .Errors.stock}}<em class="field-error">{{.}}</em>{{end}}
+        </label>
+        <label class="field">
+          <span>Stock mínimo</span>
+          <input type="number" name="min_stock" min="0" value="{{.Form.MinStock}}">
+        </label>
+        <label class="field">
+          <span>Precio venta USD (sin IVA)</span>
+          <input type="text" name="price" inputmode="decimal" value="{{.Form.Price}}" placeholder="Vacío = no venta">
+          {{with .Errors.price}}<em class="field-error">{{.}}</em>{{end}}
+        </label>
+        <label class="field">
+          <span>Costo USD</span>
+          <input type="text" name="cost" inputmode="decimal" value="{{.Form.Cost}}" placeholder="Opcional">
+          {{with .Errors.cost}}<em class="field-error">{{.}}</em>{{end}}
+        </label>
+      </div>
+    </section>
+
+    <details class="card collapse">
+      <summary>Más opciones</summary>
+      <div class="collapse-body">
+        <label class="field">
+          <span>Notas técnicas</span>
+          <textarea name="notes" rows="2" placeholder="Ej. FOR BJ3602-B-90 · autoclave 134 °C">{{.Form.Notes}}</textarea>
+        </label>
+
+        <div class="field-row three">
+          <label class="field">
+            <span>IVA</span>
+            <select name="tax_kind">
+              <option value="gravado" {{if or (eq .Form.TaxKind "") (eq .Form.TaxKind "gravado")}}selected{{end}}>Gravado 16%</option>
+              <option value="exento" {{if eq .Form.TaxKind "exento"}}selected{{end}}>Exento</option>
+              <option value="exonerado" {{if eq .Form.TaxKind "exonerado"}}selected{{end}}>Exonerado</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Referencia del decreto</span>
+            <input type="text" name="tax_note" value="{{.Form.TaxNote}}" placeholder="Solo exonerado">
+          </label>
+          <label class="field">
+            <span>Punto de reorden</span>
+            <input type="number" name="reorder_point" min="0" value="{{.Form.ReorderPoint}}">
+          </label>
+        </div>
+
+        <div class="checks">
+          <label class="check"><input type="checkbox" name="track_lots" {{if .Form.TrackLots}}checked{{end}}> Controlar por lotes y vencimiento</label>
+          <label class="check"><input type="checkbox" name="requires_sterilization" {{if .Form.RequiresSterilization}}checked{{end}}> Requiere esterilización</label>
+        </div>
+
+        <div class="field-row three">
+          <label class="field">
+            <span>Código de lote</span>
+            <input type="text" name="lot_code" value="{{.Form.LotCode}}" placeholder="Ej. DIA-2026-01">
+            {{with .Errors.lot_code}}<em class="field-error">{{.}}</em>{{end}}
+          </label>
+          <label class="field">
+            <span>Vencimiento</span>
+            <input type="date" name="lot_expires" value="{{.Form.LotExpires}}">
+            {{with .Errors.lot_expires}}<em class="field-error">{{.}}</em>{{end}}
+          </label>
+          <label class="field">
+            <span>Ciclo de esterilización</span>
+            <input type="text" name="sterilization_cycle" value="{{.Form.SterilizationCycle}}" placeholder="Ej. 134 °C / 4 min">
+          </label>
+        </div>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Nueva categoría principal (opcional)</span>
+            <input type="text" name="new_category" value="{{.Form.NewCategory}}" placeholder="Ej. Artroscopia">
+          </label>
+          <label class="field">
+            <span>Nueva subcategoría (opcional)</span>
+            <input type="text" name="new_subcategory" value="{{.Form.NewSubcategory}}" placeholder="Ej. Brocas">
+          </label>
+        </div>
+      </div>
+    </details>
+
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="/">Cancelar</a>
+      <button class="btn btn-primary" type="submit">Guardar producto</button>
+    </div>
+  </form>
+</div>
+{{end}}

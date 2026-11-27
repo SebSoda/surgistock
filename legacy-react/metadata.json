@@ -1,0 +1,7 @@
+{
+  "name": "SurgiStock - Sistema de Inventario Quirúrgico",
+  "description": "Sistema de gestión y control de inventario de instrumental y equipos quirúrgicos con soporte de categorías multinivel y persistencia local.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

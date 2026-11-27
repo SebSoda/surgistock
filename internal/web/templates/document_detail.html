@@ -1,0 +1,226 @@
+{{define "content"}}
+{{$doc := .Document}}
+<div class="page page-tight">
+  <div class="page-head tight no-print">
+    <div>
+      <a class="link back" href="/documentos">← Documentos</a>
+      <h1>{{$doc.InternalNumber}}</h1>
+      <p class="meta-line">
+        <span class="tag">{{docLabel $doc.DocType}}</span>
+        <span class="tag {{if eq $doc.Status "anulada"}}danger-tag{{else if eq $doc.Status "pagada"}}tag-ok{{else if eq $doc.Status "emitida"}}tag-primary{{end}}">{{docStatus $doc.Status}}</span>
+        {{if $doc.OriginNumber}}<span class="small">Origen: <a href="/documentos/{{$doc.OriginID}}">{{$doc.OriginNumber}}</a></span>{{end}}
+      </p>
+    </div>
+    <div class="page-actions">
+      <button class="btn btn-soft btn-sm" type="button" data-print>Imprimir / PDF</button>
+      {{if and (eq $doc.Status "borrador") .User.CanWriteBilling}}
+      <form method="post" action="/documentos/{{$doc.ID}}/emitir"
+            data-confirm="¿Emitir {{$doc.InternalNumber}}?{{if $doc.MovesStock}} Se descontará stock.{{end}}">
+        <button class="btn btn-primary btn-sm" type="submit">{{if .StockIssues}}Reintentar emisión{{else}}Emitir{{end}}</button>
+      </form>
+      {{end}}
+    </div>
+  </div>
+
+  {{if .Error}}<div class="flash flash-err no-print" role="alert">{{.Error}}</div>{{end}}
+
+  {{if and (eq $doc.Status "borrador") .HasProducts}}
+  <section class="card card-tight no-print{{if .StockIssues}} stock-warn-box{{end}}">
+    <h2 class="card-title">{{if .StockIssues}}No se puede emitir todavía{{else}}Entrega de líneas{{end}}</h2>
+    {{if .StockIssues}}
+    <p class="small">Este documento quedó guardado como borrador. Estas líneas no tienen stock suficiente:</p>
+    <ul class="stock-issues">
+      {{range .StockIssues}}<li><strong>{{.Description}}</strong> — disponible {{.Available}}, solicitado {{.Requested}}</li>{{end}}
+    </ul>
+    {{end}}
+    {{if .User.CanWriteBilling}}
+    <form method="post" action="/documentos/{{$doc.ID}}/bajo-pedido" class="stack">
+      <label class="field"><span>Entrega estimada para los productos bajo pedido</span>
+        <input type="date" name="backorder_eta" value="{{dateInput $doc.BackorderETA}}"></label>
+      <div class="checks">
+        {{range $doc.Lines}}{{if eq .ItemKind "product"}}
+        <label class="check"><input type="checkbox" name="backorder_line" value="{{.ID}}" {{if eq .Fulfillment "backorder"}}checked{{end}}>
+          {{.Description}} · solicitado {{.Quantity}}{{if gt .BackorderPending 0}} · pendiente {{.BackorderPending}}{{end}}</label>
+        {{end}}{{end}}
+      </div>
+      <div class="form-actions left">
+        <button class="btn btn-soft btn-sm" type="submit">Guardar entrega</button>
+      </div>
+    </form>
+    <p class="hint">{{if $doc.MovesStock}}Marca «bajo pedido» solo si el producto se factura ahora y se entrega después. Si no lo marcas, deberás reponer el stock antes de emitir.{{else}}En una cotización el bajo pedido es informativo: no descuenta stock y sirve para reservar la intención de compra.{{end}}</p>
+    {{end}}
+  </section>
+  {{end}}
+
+  <article class="card doc-sheet">
+    <header class="doc-head">
+      <div class="doc-brand">
+        <span class="brand-mark">S+</span>
+        <div><strong>SurgiStock</strong><small>Inventario y suministros quirúrgicos</small></div>
+      </div>
+      <div class="doc-heading">
+        <h2>{{docLabel $doc.DocType}}</h2>
+        <span class="mono">{{$doc.InternalNumber}}</span>
+        {{if $doc.IsFiscal}}<span class="tag tag-ok">Fiscal · {{$doc.FiscalControl}}</span>
+        {{else}}<span class="tag warn-tag">Documento interno · no fiscal</span>{{end}}
+      </div>
+    </header>
+
+    <div class="doc-meta">
+      <div><span>Cliente</span><strong>{{if $doc.CustomerName}}{{$doc.CustomerName}}{{else}}Consumidor final{{end}}{{if $doc.CustomerKind}} <span class="muted small">· {{customerKind $doc.CustomerKind}}</span>{{end}}</strong></div>
+      <div><span>RIF / cédula</span><strong class="mono">{{if $doc.CustomerRIF}}{{$doc.CustomerRIF}}{{else}}—{{end}}</strong></div>
+      {{if or $doc.CustomerPhone $doc.CustomerEmail}}
+      <div><span>Contacto</span><strong>{{if $doc.CustomerPhone}}{{$doc.CustomerPhone}}{{end}}{{if and $doc.CustomerPhone $doc.CustomerEmail}} · {{end}}{{if $doc.CustomerEmail}}{{$doc.CustomerEmail}}{{end}}</strong></div>
+      {{end}}
+      <div><span>Emisión</span><strong>{{if $doc.IssuedAt}}{{date $doc.IssuedAt}}{{else}}{{date $doc.CreatedAt}}{{end}}</strong></div>
+      {{if $doc.OperationDate}}<div><span>Operación</span><strong>{{dateOnly $doc.OperationDate}}</strong></div>{{end}}
+      {{if $doc.BackorderETA}}<div><span>Entrega bajo pedido</span><strong>{{dateOnly $doc.BackorderETA}}</strong></div>{{end}}
+      <div><span>Moneda</span><strong>USD · tasa {{rateMicros $doc.ExchangeRateMicros}}</strong></div>
+      <div class="doc-address"><span>Dirección</span><strong>{{if $doc.CustomerAddress}}{{$doc.CustomerAddress}}{{else}}—{{end}}</strong></div>
+    </div>
+
+    <div class="table-scroll">
+      <table class="table compact doc-table">
+        <thead>
+          <tr><th>Descripción</th><th class="center">Cant.</th><th class="right">Precio</th><th class="right">Desc.</th><th class="right">Base</th><th class="center">IVA</th><th class="right">Total</th></tr>
+        </thead>
+        <tbody>
+          {{range $doc.Lines}}
+          <tr>
+            <td>
+              {{.Description}}
+              {{if ne .ItemKind "product"}}<span class="tag">{{itemKindLabel .ItemKind}}</span>{{end}}
+              {{if eq .Fulfillment "backorder"}}<span class="tag tag-backorder">bajo pedido</span>{{end}}
+              {{if gt .BackorderPending 0}}<span class="tag tag-backorder">{{.BackorderPending}} pendiente(s)</span>{{end}}
+              {{if .ProductSKU}}<div class="small muted mono">{{.ProductSKU}}</div>{{end}}
+            </td>
+            <td class="center mono">{{.Quantity}}</td>
+            <td class="right mono">${{money .UnitPriceUSD}}</td>
+            <td class="right mono">{{if gt .DiscountUSD 0}}${{money .DiscountUSD}}{{else}}—{{end}}</td>
+            <td class="right mono">${{money .LineNetUSD}}</td>
+            <td class="center small">{{taxLabel .TaxKind}}{{if .TaxNote}}<div class="muted">{{.TaxNote}}</div>{{end}}</td>
+            <td class="right mono">${{money .LineTotalUSD}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="doc-totals">
+      <div class="doc-total-row"><span>Base imponible</span><span class="mono">${{money $doc.SubtotalNetUSD}}</span></div>
+      <div class="doc-total-row"><span>IVA</span><span class="mono">${{money $doc.TaxUSD}}</span></div>
+      <div class="doc-total-row doc-grand"><span>Total USD</span><span class="mono">${{money $doc.TotalUSD}}</span></div>
+      {{if $doc.TotalVES}}<div class="doc-total-row"><span>Equivalente Bs.</span><span class="mono">Bs. {{moneyPtr $doc.TotalVES}}</span></div>{{end}}
+      {{if gt $doc.BalanceUSD 0}}<div class="doc-total-row"><span>Saldo</span><span class="mono strong">${{money $doc.BalanceUSD}}</span></div>{{end}}
+    </div>
+
+    {{if $doc.Notes}}<p class="doc-notes"><strong>Notas:</strong> {{$doc.Notes}}</p>{{end}}
+
+    {{if $doc.Payments}}
+    <h3 class="doc-section-title no-print">Pagos</h3>
+    <div class="table-scroll no-print">
+      <table class="table compact">
+        <thead><tr><th>Fecha</th><th>Método</th><th>Moneda</th><th class="right">Monto</th><th class="right">IGTF Bs.</th><th>Referencia</th></tr></thead>
+        <tbody>
+          {{range $doc.Payments}}
+          <tr>
+            <td class="small">{{datetime .PaidAt}}</td>
+            <td class="small">{{payMethod .Method}}</td>
+            <td class="small">{{.Currency}}</td>
+            <td class="right mono">{{money .AmountCents}}</td>
+            <td class="right mono">{{if gt .IGTFVES 0}}{{money .IGTFVES}}{{else}}—{{end}}</td>
+            <td class="small">{{if .Reference}}{{.Reference}}{{else}}—{{end}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{end}}
+
+    {{if $doc.HasPendingBackorders}}
+    <div class="doc-backorder-note">
+      <strong>Incluye artículos bajo pedido.</strong>
+      Se facturan ahora y se entregan cuando llegue el stock.
+      {{if $doc.BackorderETA}}Entrega estimada: {{dateOnly $doc.BackorderETA}}.{{end}}
+    </div>
+    {{end}}
+
+    <p class="doc-legal">Documento interno de control. No sustituye la factura fiscal. La validez fiscal se incorpora cuando el documento sea sellado por el proveedor autorizado.</p>
+  </article>
+
+  {{if $doc.Backorders}}
+  <section class="card card-tight no-print">
+    <div class="card-head">
+      <h2 class="card-title">Bajo pedido</h2>
+      <a class="btn btn-soft btn-sm" href="/por-pedir">Ver todo «Por pedir»</a>
+    </div>
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead><tr><th>Producto</th><th class="right">Facturado</th><th class="right">Entregado</th><th class="right">Pendiente</th><th>Entrega estimada</th><th>Estado</th></tr></thead>
+        <tbody>
+          {{range $doc.Backorders}}
+          <tr>
+            <td>{{.ProductName}}{{if .ProductSKU}}<div class="small muted mono">{{.ProductSKU}}</div>{{end}}</td>
+            <td class="right mono">{{.Quantity}}</td>
+            <td class="right mono">{{.FulfilledQuantity}}</td>
+            <td class="right mono"><strong>{{.Pending}}</strong></td>
+            <td>{{if .ExpectedAt}}{{dateOnly .ExpectedAt}}{{else}}—{{end}}</td>
+            <td><span class="tag {{if eq .Status "cumplido"}}tag-ok{{else if eq .Status "anulado"}}danger-tag{{else}}tag-backorder{{end}}">{{backorderStatus .Status}}</span></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{end}}
+
+  {{if .User.CanWriteBilling}}
+  {{if or (eq $doc.Status "emitida") (eq $doc.Status "pagada")}}
+  <div class="split-compact no-print">
+    {{if and $doc.MovesStock (gt $doc.BalanceUSD 0)}}
+    <section class="card card-tight">
+      <h2 class="card-title">Registrar pago</h2>
+      <form method="post" action="/documentos/{{$doc.ID}}/pagos" class="stack">
+        <div class="field-row">
+          <label class="field"><span>Método</span>
+            <select name="method">
+              <option value="efectivo_usd">Efectivo USD</option>
+              <option value="efectivo_ves">Efectivo Bs.</option>
+              <option value="zelle">Zelle</option>
+              <option value="transferencia">Transferencia</option>
+              <option value="pago_movil">Pago móvil</option>
+              <option value="tarjeta">Tarjeta</option>
+            </select>
+          </label>
+          <label class="field"><span>Moneda</span>
+            <select name="currency">
+              <option value="USD">USD</option>
+              <option value="VES">Bs.</option>
+            </select>
+          </label>
+        </div>
+        <div class="field-row">
+          <label class="field"><span>Monto</span><input name="amount" inputmode="decimal" required placeholder="{{money $doc.BalanceUSD}}"></label>
+          <label class="field"><span>Tasa (Bs/USD)</span><input name="rate" inputmode="decimal" placeholder="{{printf "%.2f" .Rate}}"></label>
+        </div>
+        <label class="field"><span>Referencia</span><input name="reference" placeholder="Zelle, transferencia…"></label>
+        <div class="form-actions left"><button class="btn btn-primary btn-sm" type="submit">Registrar pago</button></div>
+      </form>
+      <p class="hint">El IGTF solo se calcula si está activo en Ajustes y el pago no es en bolívares.</p>
+    </section>
+    {{end}}
+
+    <section class="card card-tight danger-zone">
+      <h2 class="card-title">Anular documento</h2>
+      <p class="muted small">Genera una nota de crédito por el total y devuelve el stock a sus lotes originales. No se borra nada.</p>
+      <form method="post" action="/documentos/{{$doc.ID}}/anular" class="stack"
+            data-confirm="¿Anular {{$doc.InternalNumber}} y generar nota de crédito?">
+        <label class="field"><span>Motivo</span><input name="reason" placeholder="Error de digitación, devolución…" required></label>
+        <div class="form-actions left"><button class="btn btn-danger btn-sm" type="submit">Anular y generar nota de crédito</button></div>
+      </form>
+    </section>
+  </div>
+  {{end}}
+  {{end}}
+</div>
+{{end}}

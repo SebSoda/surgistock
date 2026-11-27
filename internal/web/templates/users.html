@@ -1,0 +1,78 @@
+{{define "content"}}
+<div class="page page-tight">
+  <div class="page-head tight">
+    <div>
+      <h1>Usuarios y roles</h1>
+    </div>
+  </div>
+
+  {{if .Error}}<div class="flash flash-err" role="alert">{{.Error}}</div>{{end}}
+  {{if .NewPassword}}
+  <div class="flash flash-ok" role="status">
+    <span>Contraseña de <strong>{{.NewUsername}}</strong>: <code>{{.NewPassword}}</code></span>
+    <span class="small">Muéstrala una sola vez. Puede cambiarla en «Mi cuenta».</span>
+  </div>
+  {{end}}
+
+  <section class="card card-tight table-card">
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th>Nombre</th>
+            <th>Rol y funciones</th>
+            <th>Estado</th>
+            <th>Último acceso</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Users}}
+          <tr>
+            <td class="mono">{{.Username}}</td>
+            <td>{{.DisplayName}}{{if .Email}}<div class="small muted">{{.Email}}</div>{{end}}</td>
+            <td><span class="tag">{{roleLabel .Role}}</span><div class="small muted">{{roleSummary .Role}}</div></td>
+            <td>{{if .IsActive}}<span class="tag tag-ok">activo</span>{{else}}<span class="tag danger-tag">inactivo</span>{{end}}</td>
+            <td class="small">{{datetimePtr .LastLoginAt}}</td>
+            <td class="cell-actions">
+              <form method="post" action="/usuarios/{{.ID}}/reset" class="inline-form"
+                    data-confirm="¿Generar una contraseña nueva para {{.Username}}?">
+                <button class="btn btn-ghost btn-sm" type="submit">Resetear clave</button>
+              </form>
+              <form method="post" action="/usuarios/{{.ID}}/estado" class="inline-form">
+                <input type="hidden" name="active" value="{{if .IsActive}}0{{else}}1{{end}}">
+                <button class="btn btn-ghost btn-sm" type="submit">{{if .IsActive}}Desactivar{{else}}Activar{{end}}</button>
+              </form>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Nueva cuenta</h2>
+    <form method="post" action="/usuarios" class="field-row">
+      <label class="field"><span>Usuario</span><input name="username" required pattern="[a-z0-9][a-z0-9._-]{2,31}" placeholder="dr.perez"></label>
+      <label class="field"><span>Nombre visible</span><input name="display_name" required placeholder="Dr. Pérez"></label>
+      <label class="field"><span>Correo</span><input type="email" name="email" placeholder="opcional"></label>
+      <label class="field">
+        <span>Rol</span>
+        <select name="role" required>
+          <option value="doctor">Doctor / Cirujano</option>
+          <option value="almacen">Almacén / Instrumentista</option>
+          <option value="facturacion">Facturación / Caja</option>
+          <option value="socio">Socio / Administrador</option>
+        </select>
+      </label>
+      <label class="field"><span>Contraseña</span><input type="password" name="password" autocomplete="new-password" placeholder="Vacío = generar"></label>
+      <div class="field align-end">
+        <button class="btn btn-primary" type="submit">Crear cuenta</button>
+      </div>
+    </form>
+    <p class="hint">Mínimo 10 caracteres si la defines manualmente. El rol se fija al crear la cuenta.</p>
+  </section>
+</div>
+{{end}}

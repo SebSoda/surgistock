@@ -1,0 +1,77 @@
+{{define "content"}}
+<div class="page page-tight">
+  <div class="page-head tight">
+    <div><h1>Auditoría</h1></div>
+  </div>
+
+  <form method="get" action="/auditoria" class="card card-tight filters">
+    <div class="filters-grid">
+      <label class="field">
+        <span>Usuario</span>
+        <select name="user">
+          <option value="">Todos</option>
+          {{range .Users}}<option value="{{.ID}}" {{if eq $.Filter.UserID .ID}}selected{{end}}>{{.DisplayName}}</option>{{end}}
+        </select>
+      </label>
+      <label class="field">
+        <span>Entidad</span>
+        <input name="entity" value="{{.Filter.Entity}}" placeholder="product, receipt_import…">
+      </label>
+      <label class="field">
+        <span>Acción</span>
+        <input name="action" value="{{.Filter.Action}}" placeholder="update_header…">
+      </label>
+      <label class="field">
+        <span>Desde</span>
+        <input type="date" name="from" value="{{.Filter.From}}">
+      </label>
+      <label class="field">
+        <span>Hasta</span>
+        <input type="date" name="to" value="{{.Filter.To}}">
+      </label>
+      <div class="field align-end">
+        <button class="btn btn-primary btn-sm" type="submit">Filtrar</button>
+      </div>
+    </div>
+  </form>
+
+  <section class="card card-tight table-card">
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Usuario</th>
+            <th>Acción</th>
+            <th>Entidad</th>
+            <th>Detalle</th>
+            <th>Origen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Entries}}
+          <tr>
+            <td class="small mono">{{datetime .CreatedAt}}</td>
+            <td class="small">{{if .UserName}}{{.UserName}}{{else}}<span class="muted">sistema</span>{{end}}</td>
+            <td><span class="tag">{{.Action}}</span></td>
+            <td class="small"><span class="mono">{{.Entity}}</span><div class="muted mono">{{.EntityID}}</div></td>
+            <td>
+              {{if or .BeforeJSON .AfterJSON}}
+              <details class="audit-detail">
+                <summary class="small">ver cambios</summary>
+                {{if .BeforeJSON}}<div class="small muted">antes</div><pre class="audit-json">{{.BeforeJSON}}</pre>{{end}}
+                {{if .AfterJSON}}<div class="small muted">después</div><pre class="audit-json">{{.AfterJSON}}</pre>{{end}}
+              </details>
+              {{else}}<span class="muted small">—</span>{{end}}
+            </td>
+            <td class="small mono">{{if .IP}}{{.IP}}{{else}}—{{end}}</td>
+          </tr>
+          {{else}}
+          <tr><td colspan="6" class="muted small">Sin eventos para los filtros seleccionados.</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{{end}}

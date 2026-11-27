@@ -1,0 +1,40 @@
+# Binarios
+bin/
+*.exe
+
+# Base de datos
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Importaciones locales
+legacy-export.json
+
+# Dependencias y cachés de Go
+/vendor/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+master.key
+*.key
+*.pem
+*.pfx
+*.p12
+
+# Logs y temporales
+*.log
+tmp/
+temp/
+
+# Node (legacy-react)
+node_modules/
+dist/
+
+# IDE y sistema
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

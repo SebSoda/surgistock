@@ -1,0 +1,253 @@
+{{define "content"}}
+<div class="page page-tight">
+  <a class="link back" href="/">← Volver al catálogo</a>
+
+  <div class="detail-head">
+    <div>
+      <span class="sku big">{{.Product.SKU}}</span>
+      <h1>{{.Product.Name}}</h1>
+      <p class="muted small">
+        {{if .Product.ParentCategoryName}}{{.Product.ParentCategoryName}} / {{end}}{{.Product.CategoryName}}
+        {{if .Product.RequiresSterilization}} · <span class="tag">requiere esterilización</span>{{end}}
+        {{if .Product.TrackLots}} · <span class="tag tag-lot">lotes</span>{{end}}
+      </p>
+    </div>
+    <span class="status big-status {{stockClass .Product}}">{{stockWord .Product}} · {{.Product.Stock}} u.</span>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-main">
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Precio</h2>
+          <span class="tag">{{taxLabel .Product.TaxKind}}</span>
+        </div>
+        {{if .Product.ForSale}}
+        <div class="price-block">
+          <div>
+            <span class="price-xl">${{usd .Product.PriceUSDCents}} USD</span>
+          </div>
+          <div class="right mono small">≈ {{.Symbol}} {{local .Product.PriceUSDCents .Rate}}</div>
+        </div>
+        {{if and .Product.CostUSDCents .CanSeeCosts}}
+        <p class="small">Costo: <span class="mono">${{usd .Product.CostUSDCents}}</span> ·
+          margen: <strong>{{margin .Product.PriceUSDCents .Product.CostUSDCents}}</strong></p>
+        {{end}}
+        {{else}}
+        <p><strong>Sin precio de venta</strong> <span class="tag warn-tag">No disponible</span></p>
+        {{end}}
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Movimiento de stock</h2>
+        {{if .CanWriteInventory}}
+        <form method="post" action="/productos/{{.Product.ID}}/stock" class="movement-form">
+          <label class="field">
+            <span>Tipo</span>
+            <select name="type">
+              <option value="entrada">Entrada</option>
+              <option value="salida">Salida</option>
+              <option value="descarte">Descarte</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Cantidad</span>
+            <input type="number" name="quantity" min="1" value="1" required>
+          </label>
+          <label class="field grow">
+            <span>Motivo</span>
+            <input type="text" name="reason" placeholder="Ej. consumo en cirugía">
+          </label>
+          <label class="field grow">
+            <span>Referencia</span>
+            <input type="text" name="reference" placeholder="Ej. QX-2026-0142">
+          </label>
+          <label class="field">
+            <span>Lote</span>
+            <select name="lot_id">
+              <option value="">Automático (FEFO)</option>
+              {{range .Lots}}<option value="{{.ID}}">{{.LotCode}} ({{.QtyRemaining}} u.)</option>{{end}}
+            </select>
+          </label>
+          <button class="btn btn-primary" type="submit">Registrar</button>
+        </form>
+        <p class="hint">No se permite stock negativo; los productos con lote usan FEFO.</p>
+        {{else}}
+        <p class="hint">Tu rol solo puede consultar el inventario.</p>
+        {{end}}
+      </section>
+
+      <details class="card collapse">
+        <summary>Lotes y vencimientos ({{len .Lots}})</summary>
+        <div class="collapse-body">
+          {{if .Lots}}
+          <div class="table-scroll">
+            <table class="data-table compact">
+              <thead><tr><th>Lote</th><th>Vence</th><th class="center">Disponible</th>{{if .CanSeeCosts}}<th class="right">Costo</th>{{end}}<th>Estado</th></tr></thead>
+              <tbody>
+                {{range .Lots}}
+                <tr class="{{if expiredAt .ExpiresAt}}row-warn{{end}}">
+                  <td class="mono">{{.LotCode}}</td>
+                  <td>{{if .ExpiresAt}}{{date .ExpiresAt}}{{if expiredAt .ExpiresAt}} <span class="tag danger-tag">vencido</span>{{end}}{{else}}<span class="muted">—</span>{{end}}</td>
+                  <td class="center mono strong">{{.QtyRemaining}}</td>
+                  {{if $.CanSeeCosts}}<td class="right mono">{{if .UnitCostUSDCents}}${{usd .UnitCostUSDCents}}{{else}}<span class="muted">—</span>{{end}}</td>{{end}}
+                  <td><span class="tag">{{.Status}}</span></td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+          {{else}}
+          <p class="muted small">Sin lotes registrados.</p>
+          {{end}}
+        </div>
+      </details>
+
+      <details class="card collapse">
+        <summary>Últimos movimientos ({{len .Movements}})</summary>
+        <div class="collapse-body">
+          {{if .Movements}}
+          <div class="table-scroll">
+            <table class="data-table compact">
+              <thead><tr><th>Fecha</th><th>Tipo</th><th class="center">Δ</th><th>Motivo</th><th>Referencia</th></tr></thead>
+              <tbody>
+                {{range .Movements}}
+                <tr>
+                  <td class="small">{{datetime .CreatedAt}}</td>
+                  <td>{{movementLabel .Type}}</td>
+                  <td class="center mono {{if lt .Quantity 0}}danger-text{{else}}ok-text{{end}}">{{if gt .Quantity 0}}+{{end}}{{.Quantity}}</td>
+                  <td>{{if .Reason}}{{.Reason}}{{else}}<span class="muted">—</span>{{end}}</td>
+                  <td class="small">{{if .Reference}}{{.Reference}}{{else}}<span class="muted">—</span>{{end}}</td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+          {{else}}
+          <p class="muted small">Sin movimientos registrados.</p>
+          {{end}}
+        </div>
+      </details>
+
+      <details class="card collapse">
+        <summary>Imágenes ({{len .Images}})</summary>
+        <div class="collapse-body">
+          {{if .Images}}
+          <div class="gallery">
+            {{range .Images}}
+            <figure class="gallery-item{{if .IsPrimary}} is-primary{{end}}">
+              <img src="/uploads/{{.Filename}}" alt="Foto de {{$.Product.SKU}}" loading="lazy">
+              {{if .IsPrimary}}<figcaption class="tag">principal</figcaption>{{end}}
+              {{if $.CanWriteInventory}}
+              <form method="post" action="/productos/{{$.Product.ID}}/imagenes/{{.ID}}/eliminar"
+                    data-confirm="¿Eliminar esta imagen?">
+                <button class="chip-x" type="submit" aria-label="Eliminar imagen">×</button>
+              </form>
+              {{end}}
+            </figure>
+            {{end}}
+          </div>
+          {{else}}
+          <p class="muted small">Sin imágenes.</p>
+          {{end}}
+          {{if and .CanWriteInventory (lt (len .Images) 6)}}
+          <form method="post" action="/productos/{{.Product.ID}}/imagenes" enctype="multipart/form-data" class="inline-form image-form">
+            <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" required>
+            <button class="btn btn-soft btn-sm" type="submit">Subir imagen</button>
+          </form>
+          {{end}}
+        </div>
+      </details>
+    </div>
+
+    <aside class="detail-aside">
+      {{if .CanWriteInventory}}
+      <details class="card collapse">
+        <summary>Editar ficha</summary>
+        <div class="collapse-body">
+          <form method="post" action="/productos/{{.Product.ID}}" class="stack">
+            <label class="field"><span>Nombre</span><input name="name" value="{{.Product.Name}}" required></label>
+            <label class="field"><span>SKU</span><input name="sku" value="{{.Product.SKU}}" class="mono" required></label>
+            <label class="field">
+              <span>Categoría</span>
+              <select name="category_id" required>
+                {{range .Categories}}<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
+              </select>
+            </label>
+            <div class="field-row">
+              <label class="field"><span>Precio USD</span><input name="price" value="{{priceIn .Product.PriceUSDCents}}" inputmode="decimal" placeholder="Vacío = no venta"></label>
+              <label class="field"><span>Costo USD</span><input name="cost" value="{{priceIn .Product.CostUSDCents}}" inputmode="decimal"></label>
+            </div>
+            <div class="field-row">
+              <label class="field">
+                <span>IVA</span>
+                <select name="tax_kind">
+                  <option value="gravado" {{if eq .Product.TaxKind "gravado"}}selected{{end}}>Gravado 16%</option>
+                  <option value="exento" {{if eq .Product.TaxKind "exento"}}selected{{end}}>Exento</option>
+                  <option value="exonerado" {{if eq .Product.TaxKind "exonerado"}}selected{{end}}>Exonerado</option>
+                </select>
+              </label>
+              <label class="field"><span>Decreto</span><input name="tax_note" value="{{.Product.TaxNote}}" placeholder="Solo exonerado"></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span>Stock mínimo</span><input type="number" name="min_stock" min="0" value="{{.Product.MinStock}}"></label>
+              <label class="field"><span>Punto reorden</span><input type="number" name="reorder_point" min="0" value="{{.Product.ReorderPoint}}"></label>
+            </div>
+            <div class="checks">
+              <label class="check"><input type="checkbox" name="track_lots" {{if .Product.TrackLots}}checked{{end}}> Control por lotes</label>
+              <label class="check"><input type="checkbox" name="requires_sterilization" {{if .Product.RequiresSterilization}}checked{{end}}> Requiere esterilización</label>
+            </div>
+            <label class="field"><span>Notas técnicas</span><textarea name="notes" rows="2">{{.Product.Notes}}</textarea></label>
+            <button class="btn btn-primary" type="submit">Guardar cambios</button>
+          </form>
+        </div>
+      </details>
+      {{end}}
+
+      <details class="card collapse">
+        <summary>Compatibilidad ({{len .Compatible}})</summary>
+        <div class="collapse-body">
+          {{if .Compatible}}
+          <div class="chips">
+            {{range .Compatible}}
+            <span class="chip">
+              <a href="/productos/{{.ID}}" class="mono">{{.SKU}}</a>
+              <span class="chip-name">{{.Name}}</span>
+              {{if $.CanWriteInventory}}
+              <form method="post" action="/productos/{{$.Product.ID}}/compatibilidad/eliminar">
+                <input type="hidden" name="compatible_id" value="{{.ID}}">
+                <button class="chip-x" type="submit" aria-label="Desvincular">×</button>
+              </form>
+              {{end}}
+            </span>
+            {{end}}
+          </div>
+          {{else}}
+          <p class="muted small">Sin vínculos.</p>
+          {{end}}
+          {{if .CanWriteInventory}}
+          <form method="post" action="/productos/{{.Product.ID}}/compatibilidad" class="inline-form">
+            <select name="compatible_id" required>
+              <option value="">Vincular producto…</option>
+              {{range .Picker}}<option value="{{.ID}}">{{.SKU}} · {{.Name}}</option>{{end}}
+            </select>
+            <button class="btn btn-soft btn-sm" type="submit">Vincular</button>
+          </form>
+          {{end}}
+        </div>
+      </details>
+
+      {{if .CanWriteInventory}}
+      <details class="card collapse danger-zone">
+        <summary>Baja del inventario</summary>
+        <div class="collapse-body">
+          <form method="post" action="/productos/{{.Product.ID}}/eliminar" data-confirm="¿Dar de baja {{.Product.SKU}}?">
+            <button class="btn btn-danger btn-sm" type="submit">Dar de baja</button>
+          </form>
+        </div>
+      </details>
+      {{end}}
+    </aside>
+  </div>
+</div>
+{{end}}

@@ -1,0 +1,120 @@
+{{define "content"}}
+<div class="page">
+  <div class="page-head">
+    <div>
+      <a class="link back" href="/">← Volver al catálogo</a>
+      <h1>Gestión y clasificación de categorías</h1>
+      <p class="muted">Jerarquía con claves foráneas: renombrar no duplica datos, eliminar reasigna productos en una transacción.</p>
+    </div>
+  </div>
+
+  <form method="post" action="/categorias" class="card create-category">
+    <h2 class="card-title">Nueva categoría o subcategoría</h2>
+    <div class="field-row three">
+      <label class="field">
+        <span>Nombre</span>
+        <input name="name" required placeholder="Ej. Implantes maxilofaciales">
+      </label>
+      <label class="field">
+        <span>Depende de</span>
+        <select name="parent_id">
+          <option value="">— Es categoría principal —</option>
+          {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <div class="field align-end">
+        <button class="btn btn-primary" type="submit">Crear</button>
+      </div>
+    </div>
+  </form>
+
+  <div class="tree">
+    {{range .Tree}}
+    <section class="card tree-node">
+      <header class="tree-head">
+        <div class="tree-title">
+          <span class="tree-badge">{{printf "%.2s" .Name}}</span>
+          <div>
+            <h2>{{.Name}}</h2>
+            <span class="muted small">
+              {{.TotalCount}} producto{{if ne .TotalCount 1}}s{{end}} en el subárbol
+              {{if gt .ProductCount 0}} · {{.ProductCount}} directo{{if ne .ProductCount 1}}s{{end}}{{end}}
+              {{if .Children}} · {{len .Children}} subcategoría{{if ne (len .Children) 1}}s{{end}}{{end}}
+            </span>
+          </div>
+        </div>
+        <div class="tree-actions">
+          <form method="post" action="/categorias/{{.ID}}/renombrar" class="inline-form">
+            <input name="name" value="{{.Name}}" aria-label="Nuevo nombre de {{.Name}}" required>
+            <button class="btn btn-ghost btn-sm" type="submit">Renombrar</button>
+          </form>
+          <form method="post" action="/categorias/{{.ID}}/eliminar" class="inline-form"
+                data-confirm="¿Eliminar la categoría {{.Name}} y su subárbol? Los productos se reasignarán al destino seleccionado.">
+            {{$nodeID := .ID}}
+            <select name="destination_id" aria-label="Destino de los productos">
+              <option value="">— Destino si hay productos —</option>
+              {{range $.Categories}}{{if ne .ID $nodeID}}<option value="{{.ID}}">{{.Label}}</option>{{end}}{{end}}
+            </select>
+            <button class="btn btn-ghost btn-sm danger-text" type="submit">Eliminar</button>
+          </form>
+        </div>
+      </header>
+
+      {{if .Children}}
+      <div class="subgrid">
+        {{range .Children}}
+        <article class="subnode">
+          <div class="subnode-head">
+            <div>
+              <h3>{{.Name}}</h3>
+              <span class="muted small">{{.ProductCount}} producto{{if ne .ProductCount 1}}s{{end}}</span>
+            </div>
+            <span class="tag">{{.TotalCount}}</span>
+          </div>
+          <form method="post" action="/categorias/{{.ID}}/renombrar" class="inline-form">
+            <input name="name" value="{{.Name}}" aria-label="Nuevo nombre de {{.Name}}" required>
+            <button class="btn btn-ghost btn-sm" type="submit">Renombrar</button>
+          </form>
+          <form method="post" action="/categorias/{{.ID}}/eliminar" class="inline-form"
+                data-confirm="¿Eliminar la subcategoría {{.Name}}?">
+            {{$childID := .ID}}
+            <select name="destination_id" aria-label="Destino de los productos">
+              <option value="">— Anexar a la categoría principal —</option>
+              {{range $.Categories}}{{if ne .ID $childID}}<option value="{{.ID}}">{{.Label}}</option>{{end}}{{end}}
+            </select>
+            <button class="btn btn-ghost btn-sm danger-text" type="submit">Eliminar</button>
+          </form>
+        </article>
+        {{end}}
+      </div>
+      {{else}}
+      <p class="muted small">Sin subcategorías: los productos se anexan directamente a este nivel.</p>
+      {{end}}
+    </section>
+    {{end}}
+  </div>
+
+  <section class="card">
+    <h2 class="card-title">Trasladar producto entre categorías</h2>
+    <form method="post" action="/productos/mover" class="field-row three">
+      <label class="field">
+        <span>Producto</span>
+        <select name="product_id" required>
+          <option value="">— Seleccionar —</option>
+          {{range .Products}}<option value="{{.ID}}">{{.SKU}} · {{.Name}}</option>{{end}}
+        </select>
+      </label>
+      <label class="field">
+        <span>Categoría destino</span>
+        <select name="category_id" required>
+          <option value="">— Seleccionar —</option>
+          {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <div class="field align-end">
+        <button class="btn btn-primary" type="submit">Trasladar</button>
+      </div>
+    </form>
+  </section>
+</div>
+{{end}}

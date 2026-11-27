@@ -1,0 +1,102 @@
+{{define "content"}}
+<div class="page narrow">
+  <div class="page-head">
+    <div>
+      <h1>Ajustes</h1>
+      <p class="muted">Configuración del sistema. Los secretos se guardan en la base de datos local y nunca se muestran completos.</p>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2 class="card-title">API key de Gemini</h2>
+    <p class="muted">Se usa para analizar las fotos de recibos. Consíguela en <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
+
+    {{if .HasKey}}
+    <p class="small">Key configurada: <code>{{.MaskedKey}}</code></p>
+    {{else}}
+    <p class="small muted">Todavía no hay ninguna key configurada.</p>
+    {{end}}
+
+    <form method="post" action="/ajustes/gemini-key" class="inline-form">
+      <label class="field growing">
+        <span>{{if .HasKey}}Reemplazar key{{else}}Nueva key{{end}}</span>
+        <input type="password" name="gemini_api_key" autocomplete="off" placeholder="Pega aquí tu API key de Gemini" required>
+      </label>
+      <button class="btn btn-primary" type="submit">Guardar key</button>
+    </form>
+    <p class="hint">La key se guarda en la tabla <code>settings</code> de SQLite. Si compartiste la key en un chat o correo, rótala en Google AI Studio antes de usarla.</p>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Modelo de Gemini para recibos</h2>
+    <p class="muted">Solo se ofrecen modelos con capa gratuita de la API básica, todos con lectura de imágenes y salida JSON. Si el modelo elegido está saturado (<code>503 UNAVAILABLE</code>), sin cuota (<code>429</code>) o caído, el sistema prueba automáticamente los siguientes de la cadena.</p>
+
+    <form method="post" action="/ajustes/gemini-model">
+      <div class="model-grid">
+        {{range .Models}}
+        <label class="model-option{{if eq .ID $.SelectedModel}} selected{{end}}">
+          <input type="radio" name="gemini_model" value="{{.ID}}"{{if eq .ID $.SelectedModel}} checked{{end}}>
+          <span class="model-body">
+            <span class="model-head">
+              <strong>{{.Label}}</strong>
+              <span class="model-badges">
+                <span class="tag">Gratis</span>
+                <span class="tag{{if eq .Channel "Preview"}} tag-warn{{end}}">{{.Channel}}</span>
+                {{if .BestForReceipts}}<span class="tag tag-lot">Ideal recibos</span>{{end}}
+              </span>
+            </span>
+            <code class="model-id">{{.ID}}</code>
+            <span class="muted small">{{.Description}}</span>
+          </span>
+        </label>
+        {{end}}
+      </div>
+
+      <p class="hint">
+        Cadena de fallback efectiva:
+        {{range $i, $id := .FallbackChain}}{{if $i}} <span class="chain-arrow">→</span> {{end}}<code>{{$id}}</code>{{end}}
+        · máx. {{len .FallbackChain}} intentos por recibo.
+      </p>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Guardar modelo</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Tasa de cambio</h2>
+    <p class="muted">Los precios se almacenan en centavos de USD. La tasa se usa solo para mostrar equivalencias y cada cambio queda versionado con su histórico.</p>
+    <form method="post" action="/ajustes/tasa" class="inline-form">
+      <label class="field growing">
+        <span>1 USD equivale a ({{.Symbol}})</span>
+        <input type="number" step="0.01" min="0.01" name="rate" value="{{printf "%.2f" .Rate}}" required>
+      </label>
+      <button class="btn btn-primary" type="submit">Actualizar tasa</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">IVA e IGTF</h2>
+    <form method="post" action="/ajustes/fiscal" class="stack">
+      <div class="checks">
+        <label class="check"><input type="checkbox" name="prices_include_tax" {{if .Settings.PricesIncludeTax}}checked{{end}}> Mostrar precios con IVA incluido por defecto</label>
+        <label class="check"><input type="checkbox" name="igtf_agent_enabled" {{if .Settings.IGTFEnabled}}checked{{end}}> Cobrar IGTF (sujeto pasivo especial)</label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>IVA general</span><input value="16%" disabled></label>
+        <label class="field"><span>Tasa IGTF (%)</span><input type="number" step="0.01" min="0" max="50" name="igtf_rate_pct" value="{{igtfPct .Settings.IGTFRateBP}}"></label>
+      </div>
+      <p class="hint">El IGTF se aplica solo a pagos en divisas y solo si el negocio está registrado como agente de percepción. Si no lo estás, déjalo apagado: cobrar un impuesto que no corresponde es peor que no cobrarlo.</p>
+      <div class="form-actions left">
+        <button class="btn btn-primary" type="submit">Guardar preferencias fiscales</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Respaldos</h2>
+    <a class="btn btn-soft" href="/respaldo">Descargar respaldo cifrado</a>
+    <p class="hint">Solo un Socio puede descargarlo. Sin la clave maestra el archivo no se puede restaurar.</p>
+  </section>
+</div>
+{{end}}

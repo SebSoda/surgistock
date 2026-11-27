@@ -1,0 +1,347 @@
+{{define "content"}}
+{{$imp := .Import}}
+<div class="page page-tight">
+  <div class="page-head tight">
+    <div>
+      <a class="link back" href="/importaciones">← Importaciones</a>
+      <h1 class="title-line">
+        {{if $imp.Vendor}}{{$imp.Vendor}}{{else}}Recibo digitalizado{{end}}{{if $imp.InvoiceNumber}} · {{$imp.InvoiceNumber}}{{end}}
+        <span class="tag import-status status-{{if $imp.Processing}}pendiente{{else}}{{$imp.Status}}{{end}}">{{if $imp.Processing}}procesando{{else}}{{$imp.Status}}{{end}}</span>
+      </h1>
+      <p class="meta-line">
+        <span class="mono small">{{$imp.ID}}</span>
+        {{if $imp.ReceiptDate}} · {{date $imp.ReceiptDate}}{{end}}
+        {{if $imp.EditedAt}} · editada {{datetime $imp.EditedAt}}{{end}}
+        {{if $imp.Model}} · <span class="tag tag-lot">Analizado con {{$imp.Model}}</span>{{end}}
+        {{if gt $imp.AttemptCount 1}} · {{$imp.AttemptCount}} intentos{{end}}
+      </p>
+    </div>
+  </div>
+
+  {{if $imp.Processing}}
+  <section class="card card-tight progress-card" data-import-progress data-status-url="/importaciones/{{$imp.ID}}/estado">
+    <div class="card-head">
+      <h2 class="card-title">Procesando recibo…</h2>
+      <strong class="progress-value" data-progress-label>{{$imp.Progress}}%</strong>
+    </div>
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{$imp.Progress}}">
+      <div class="progress-fill" style="width: {{$imp.Progress}}%"></div>
+    </div>
+    <p class="muted small" data-progress-detail>
+      {{if eq $imp.Stage "queued"}}Solicitud en cola para enviarse a Gemini…
+      {{else if eq $imp.Stage "requesting"}}Petición enviada a Gemini · probando <code>{{$imp.ActiveModel}}</code>…
+      {{else if eq $imp.Stage "retrying"}}Reintentando con otro modelo{{if $imp.ActiveModel}} (<code>{{$imp.ActiveModel}}</code>){{end}}…
+      {{else if eq $imp.Stage "parsing"}}Respuesta recibida · depurando productos…
+      {{end}}
+    </p>
+    <ul class="attempt-list" data-progress-attempts>
+      {{range $imp.Attempts}}
+      <li class="{{if eq .Outcome "ok"}}succeeded{{else}}failed{{end}}">
+        <strong>{{.Model}}</strong> ·
+        {{if eq .Outcome "ok"}}OK{{else}}error{{if .Code}} {{.Code}}{{end}}{{if .Status}} {{.Status}}{{end}}{{end}}
+        {{if .Message}} · <span class="muted small">{{.Message}}</span>{{end}}
+      </li>
+      {{end}}
+    </ul>
+    <noscript><p class="hint">Activa JavaScript para ver el progreso en vivo, o recarga la página.</p></noscript>
+  </section>
+  {{end}}
+
+  {{if and (eq $imp.Status "fallido") (not $imp.Processing)}}
+  <section class="card card-tight">
+    <div class="card-head">
+      <h2 class="card-title">El análisis falló</h2>
+      {{if .User.CanWriteReceipts}}
+      <form method="post" action="/importaciones/{{$imp.ID}}/reintentar">
+        <button class="btn btn-soft btn-sm" type="submit">Reintentar</button>
+      </form>
+      {{end}}
+    </div>
+    <p class="error-text small">{{$imp.ErrorMessage}}</p>
+    <p class="muted small">Revisa tu API key en <a class="link" href="/ajustes">Ajustes</a> si el problema persiste.</p>
+  </section>
+  {{end}}
+
+  {{if $imp.ImagePaths}}
+  <details class="card card-tight photos-card">
+    <summary>Fotos del recibo ({{len $imp.ImagePaths}})</summary>
+    <div class="mini-gallery">
+      {{range $imp.ImagePaths}}
+      <a href="/uploads/{{.}}" target="_blank" rel="noopener">
+        <img src="/uploads/{{.}}" alt="Foto del recibo" loading="lazy">
+      </a>
+      {{end}}
+    </div>
+  </details>
+  {{end}}
+
+  {{if eq $imp.Status "pendiente"}}
+  <form method="post" action="/importaciones/{{$imp.ID}}/guardar" class="receipt-review" data-receipt-review>
+    <input type="hidden" name="review_form" value="1">
+
+    <section class="card card-tight">
+      <div class="card-head">
+        <h2 class="card-title">Datos de la factura</h2>
+        <span class="muted small">Edita cualquier dato leído</span>
+      </div>
+      <div class="dense-grid">
+        <label class="field span-3">
+          <span>Proveedor</span>
+          <input type="text" name="vendor" value="{{$imp.Vendor}}" maxlength="160" placeholder="Nombre del comercio">
+        </label>
+        <label class="field span-2">
+          <span>RIF / CIF / NIT</span>
+          <input type="text" name="vendor_tax_id" value="{{$imp.VendorTaxID}}" maxlength="60">
+        </label>
+        <label class="field span-2">
+          <span>N.º de factura</span>
+          <input type="text" name="invoice_number" value="{{$imp.InvoiceNumber}}" maxlength="80">
+        </label>
+        <label class="field span-2">
+          <span>Fecha</span>
+          <input type="date" name="receipt_date" value="{{dateInput $imp.ReceiptDate}}">
+        </label>
+        <label class="field span-1">
+          <span>Moneda</span>
+          <input type="text" name="currency" value="{{$imp.Currency}}" maxlength="3" list="currency-options" placeholder="USD">
+        </label>
+        <label class="field span-2">
+          <span>Contacto</span>
+          <input type="text" name="vendor_contact" value="{{$imp.VendorContact}}" maxlength="240" placeholder="Dirección o teléfono">
+        </label>
+        <label class="field span-2">
+          <span>Subtotal USD</span>
+          <input type="text" name="subtotal" value="{{priceIn $imp.SubtotalUSDCents}}" inputmode="decimal" placeholder="0.00">
+        </label>
+        <label class="field span-2">
+          <span>Impuesto USD</span>
+          <input type="text" name="tax" value="{{priceIn $imp.TaxUSDCents}}" inputmode="decimal" placeholder="0.00">
+        </label>
+        <label class="field span-2">
+          <span>Total USD</span>
+          <input type="text" name="total" value="{{priceIn $imp.TotalUSDCents}}" inputmode="decimal" placeholder="0.00">
+        </label>
+        <label class="field span-6">
+          <span>Notas</span>
+          <input type="text" name="invoice_notes" value="{{$imp.Notes}}" maxlength="600" placeholder="Observaciones de la factura">
+        </label>
+      </div>
+      <datalist id="currency-options">
+        <option value="USD"></option>
+        <option value="VES"></option>
+        <option value="EUR"></option>
+        <option value="COP"></option>
+        <option value="ARS"></option>
+        <option value="MXN"></option>
+        <option value="BRL"></option>
+        <option value="PEN"></option>
+      </datalist>
+      {{if ne $imp.Currency "USD"}}
+      <p class="hint tight">Moneda contextual <strong>{{$imp.Currency}}</strong>; importes convertidos a USD con la tasa <strong>{{rateMicros $imp.ExchangeRateMicros}}</strong>. El catálogo se guarda siempre en USD.</p>
+      {{end}}
+    </section>
+
+    <div class="bulk-inline">
+      <span class="bulk-label">Categorías en lote</span>
+      <select name="bulk_category" aria-label="Categoría existente">
+        <option value="">— existente —</option>
+        {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+      </select>
+      <input type="text" name="bulk_new_category" maxlength="120" placeholder="o nueva categoría" aria-label="Nueva categoría">
+      {{if .User.CanWriteReceipts}}<button class="btn btn-soft btn-sm" type="submit" name="action" value="assign">Asignar</button>{{end}}
+      <span class="muted small"><strong data-pick-count>0</strong> sel.</span>
+    </div>
+
+    <section class="card card-tight">
+      <div class="card-head">
+        <h2 class="card-title">Productos del recibo</h2>
+        <span class="muted small">nombre · código · cant. · und. · precio · total</span>
+      </div>
+
+      <div class="r-group" data-box="registered">
+        <div class="r-group-head">
+          <h3>Ya registrados ({{len .Registered}})</h3>
+          <div class="r-group-actions">
+            <span class="muted small">suman stock</span>
+            {{if .Registered}}<button class="ghost-btn" type="button" data-pick-all="registered">marcar todos</button>{{end}}
+          </div>
+        </div>
+        {{if .Registered}}
+        <div class="r-list">
+          {{range .Registered}}{{template "receipt_item_edit" (dict "Item" . "Page" $)}}{{end}}
+        </div>
+        {{else}}
+        <p class="muted small r-empty">Sin coincidencias con el catálogo.</p>
+        {{end}}
+      </div>
+
+      <div class="r-group" data-box="new">
+        <div class="r-group-head">
+          <h3>Productos nuevos ({{len .NewItems}})</h3>
+          <div class="r-group-actions">
+            <span class="muted small">se crearán</span>
+            {{if .NewItems}}<button class="ghost-btn" type="button" data-pick-all="new">marcar todos</button>{{end}}
+          </div>
+        </div>
+        {{if .NewItems}}
+        <div class="r-list">
+          {{range .NewItems}}{{template "receipt_item_edit" (dict "Item" . "Page" $)}}{{end}}
+        </div>
+        {{else}}
+        <p class="muted small r-empty">Todos los ítems existen ya en el catálogo.</p>
+        {{end}}
+      </div>
+    </section>
+
+    <div class="receipt-actions">
+      {{if .User.CanWriteReceipts}}
+      <button class="btn btn-soft btn-sm" type="submit" name="action" value="save">Guardar cambios</button>
+      <button class="btn btn-primary btn-sm" type="submit" name="action" value="confirm">Confirmar importación</button>
+      <span class="muted small">Los descartados no crean nada; los vinculados suman stock.</span>
+      {{else}}
+      <span class="muted small">Solo lectura: tu rol no sube ni confirma recibos.</span>
+      {{end}}
+    </div>
+  </form>
+  {{else}}
+  <form method="post" action="/importaciones/{{$imp.ID}}/factura" class="receipt-review">
+    <section class="card card-tight">
+      <div class="card-head">
+        <h2 class="card-title">Datos de la factura</h2>
+        <span class="muted small">Corregible tras confirmar</span>
+      </div>
+      <div class="dense-grid">
+        <label class="field span-3">
+          <span>Proveedor</span>
+          <input type="text" name="vendor" value="{{$imp.Vendor}}" maxlength="160">
+        </label>
+        <label class="field span-2">
+          <span>RIF / CIF / NIT</span>
+          <input type="text" name="vendor_tax_id" value="{{$imp.VendorTaxID}}" maxlength="60">
+        </label>
+        <label class="field span-2">
+          <span>N.º de factura</span>
+          <input type="text" name="invoice_number" value="{{$imp.InvoiceNumber}}" maxlength="80">
+        </label>
+        <label class="field span-2">
+          <span>Fecha</span>
+          <input type="date" name="receipt_date" value="{{dateInput $imp.ReceiptDate}}">
+        </label>
+        <label class="field span-1">
+          <span>Moneda</span>
+          <input type="text" name="currency" value="{{$imp.Currency}}" maxlength="3" list="currency-options" placeholder="USD">
+        </label>
+        <label class="field span-2">
+          <span>Contacto</span>
+          <input type="text" name="vendor_contact" value="{{$imp.VendorContact}}" maxlength="240">
+        </label>
+        <label class="field span-2">
+          <span>Subtotal USD</span>
+          <input type="text" name="subtotal" value="{{priceIn $imp.SubtotalUSDCents}}" inputmode="decimal">
+        </label>
+        <label class="field span-2">
+          <span>Impuesto USD</span>
+          <input type="text" name="tax" value="{{priceIn $imp.TaxUSDCents}}" inputmode="decimal">
+        </label>
+        <label class="field span-2">
+          <span>Total USD</span>
+          <input type="text" name="total" value="{{priceIn $imp.TotalUSDCents}}" inputmode="decimal">
+        </label>
+        <label class="field span-6">
+          <span>Notas</span>
+          <input type="text" name="invoice_notes" value="{{$imp.Notes}}" maxlength="600">
+        </label>
+      </div>
+      <datalist id="currency-options">
+        <option value="USD"></option>
+        <option value="VES"></option>
+        <option value="EUR"></option>
+        <option value="COP"></option>
+        <option value="ARS"></option>
+        <option value="MXN"></option>
+        <option value="BRL"></option>
+        <option value="PEN"></option>
+      </datalist>
+      {{if .User.CanWriteReceipts}}
+      <div class="form-actions left">
+        <button class="btn btn-primary btn-sm" type="submit">Guardar datos de la factura</button>
+      </div>
+      {{end}}
+    </section>
+  </form>
+
+  <section class="card card-tight table-card">
+    <div class="card-head padded">
+      <h2 class="card-title">Productos del recibo ({{len .Done}})</h2>
+      <span class="muted small">{{$imp.Status}}{{if $imp.ConfirmedAt}} · {{datetime $imp.ConfirmedAt}}{{end}}</span>
+    </div>
+    {{if .Done}}
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Cant.</th>
+            <th>Precio</th>
+            <th>Categoría</th>
+            <th>Resultado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Done}}
+          <tr class="item-row status-{{.Status}}">
+            <td>
+              <strong>{{.Name}}</strong>
+              {{if .ItemCode}}<span class="muted small"> · {{.ItemCode}}</span>{{end}}
+              {{if eq .Status "importado"}}
+                {{if .LinkProductSKU}}
+                <div class="small muted">Vinculado a <a class="sku" href="/productos/{{.ProductIDValue}}">{{.ProductSKU}}</a></div>
+                {{else if .ProductSKU}}
+                <div class="small"><a class="sku" href="/productos/{{.ProductIDValue}}">{{.ProductSKU}}</a></div>
+                {{end}}
+              {{end}}
+              {{if .ErrorMessage}}<div class="error-text small">{{.ErrorMessage}}</div>{{end}}
+            </td>
+            <td>{{.Quantity}}{{if .Unit}} <span class="muted small">{{.Unit}}</span>{{end}}</td>
+            <td>{{if .UnitPriceUSDCents}}${{usd .UnitPriceUSDCents}}{{else}}<span class="muted small">—</span>{{end}}</td>
+            <td>{{if .CategoryName}}{{.CategoryName}}{{else}}<span class="muted small">—</span>{{end}}</td>
+            <td>
+              {{if eq .Status "importado"}}<span class="tag tag-ok">importado</span>
+              {{else if eq .Status "descartado"}}<span class="muted small">descartado</span>
+              {{else}}<span class="tag">{{.Status}}</span>{{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="muted small padded">Esta importación no tiene ítems.</p>
+    {{end}}
+  </section>
+  {{end}}
+
+  {{if $imp.Attempts}}
+  <details class="card card-tight raw-card">
+    <summary>Intentos de modelos ({{$imp.AttemptCount}})</summary>
+    <ul class="attempt-list">
+      {{range $imp.Attempts}}
+      <li class="{{if eq .Outcome "ok"}}succeeded{{else}}failed{{end}}">
+        <strong>{{.Model}}</strong>
+        {{if eq .Outcome "ok"}} · OK{{else}} · error{{if .Code}} {{.Code}}{{end}}{{if .Status}} {{.Status}}{{end}}{{end}}
+        · {{.DurationMS}} ms · {{datetime .At}}
+        {{if .Message}}<div class="muted small">{{.Message}}</div>{{end}}
+      </li>
+      {{end}}
+    </ul>
+  </details>
+  {{end}}
+
+  {{if $imp.Raw}}
+  <details class="card card-tight raw-card">
+    <summary>Respuesta cruda de Gemini (evidencia)</summary>
+    <pre class="raw-json">{{$imp.Raw}}</pre>
+  </details>
+  {{end}}
+</div>
+{{end}}

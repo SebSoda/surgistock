@@ -1,0 +1,500 @@
+package web
+
+import (
+	"encoding/csv"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"surgistock/internal/domain"
+	"surgistock/internal/service"
+	"surgistock/internal/store"
+)
+
+// ---- Clientes ----
+
+type customersPageData struct {
+	baseData
+	Customers []domain.Customer
+	Editing   *domain.Customer
+	Error     string
+	Warning   string
+}
+
+func (s *Server) customersPage(w http.ResponseWriter, r *http.Request) {
+	s.renderCustomers(w, r, customersPageData{})
+}
+
+func (s *Server) customerEditPage(w http.ResponseWriter, r *http.Request) {
+	customer, err := s.svc.Customer(r.Context(), r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	s.renderCustomers(w, r, customersPageData{Editing: &customer})
+}
+
+func (s *Server) renderCustomers(w http.ResponseWriter, r *http.Request, data customersPageData) {
+	customers, err := s.svc.Customers(r.Context(), true)
+	if err != nil {
+		http.Error(w, "no se pudieron listar los clientes", http.StatusInternalServerError)
+		return
+	}
+	data.baseData = s.base(r.Context(), r, "Clientes", "customers")
+	data.Customers = customers
+	s.render(w, r, "customers.html", data, http.StatusOK)
+}
+
+func (s *Server) customerCreate(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		return
+	}
+	customer, err := s.svc.CreateCustomer(r.Context(), clientInput(r))
+	if err != nil {
+		s.renderCustomers(w, r, customersPageData{Error: fieldErrorText(err)})
+		return
+	}
+	warning := ""
+	if customer.TaxID != "" && !domain.RIFValid(customer.TaxID) {
+		warning = "El RIF " + customer.TaxID + " no supera la verificación del dígito; revísalo antes de facturar."
+	}
+	s.redirectWith(w, r, "/clientes", "Cliente «"+customer.Name+"» creado. "+warning, "ok")
+}
+
+func (s *Server) customerUpdate(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		return
+	}
+	id := r.PathValue("id")
+	if _, err := s.svc.UpdateCustomer(r.Context(), id, clientInput(r)); err != nil {
+		customer, _ := s.svc.Customer(r.Context(), id)
+		s.renderCustomers(w, r, customersPageData{Editing: &customer, Error: fieldErrorText(err)})
+		return
+	}
+	s.redirectWith(w, r, "/clientes", "Cliente actualizado.", "ok")
+}
+
+func clientInput(r *http.Request) service.CustomerInput {
+	return service.CustomerInput{
+		Name:    formString(r, "name"),
+		Kind:    formString(r, "kind"),
+		TaxID:   formString(r, "tax_id"),
+		Email:   formString(r, "email"),
+		Phone:   formString(r, "phone"),
+		Address: formString(r, "address"),
+		Notes:   formString(r, "notes"),
+	}
+}
+
+// ---- Documentos ----
+
+type documentsPageData struct {
+	baseData
+	Documents []domain.Document
+	Filter    store.DocumentFilter
+	Total     int
+}
+
+func (s *Server) documentsPage(w http.ResponseWriter, r *http.Request) {
+	filter := store.DocumentFilter{
+		DocType: r.URL.Query().Get("tipo"),
+		Status:  r.URL.Query().Get("estado"),
+		Query:   r.URL.Query().Get("q"),
+		Limit:   100,
+	}
+	docs, err := s.svc.Documents(r.Context(), filter)
+	if err != nil {
+		http.Error(w, "no se pudieron listar los documentos", http.StatusInternalServerError)
+		return
+	}
+	total, _ := s.svc.CountDocuments(r.Context(), filter)
+	s.render(w, r, "documents.html", documentsPageData{
+		baseData:  s.base(r.Context(), r, "Documentos", "documents"),
+		Documents: docs,
+		Filter:    filter,
+		Total:     total,
+	}, http.StatusOK)
+}
+
+type documentNewPageData struct {
+	baseData
+	Customers   []domain.Customer
+	Products    []domain.Product
+	Errors      service.FieldErrors
+	Error       string
+	DefaultRows int
+}
+
+func (s *Server) documentNewPage(w http.ResponseWriter, r *http.Request) {
+	customers, err := s.svc.Customers(r.Context(), false)
+	if err != nil {
+		http.Error(w, "no se pudieron cargar los clientes", http.StatusInternalServerError)
+		return
+	}
+	products, err := s.svc.Store().ListProducts(r.Context(), store.ProductFilter{Limit: 500})
+	if err != nil {
+		http.Error(w, "no se pudieron cargar los productos", http.StatusInternalServerError)
+		return
+	}
+	s.render(w, r, "document_new.html", documentNewPageData{
+		baseData:    s.base(r.Context(), r, "Nueva cotización / factura", "documents"),
+		Customers:   customers,
+		Products:    products,
+		DefaultRows: 8,
+	}, http.StatusOK)
+}
+
+func (s *Server) documentCreate(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		return
+	}
+	operationDate, err := parseDate(formString(r, "operation_date"))
+	if err != nil {
+		s.renderDocumentError(w, r, "La fecha de operación no es válida.")
+		return
+	}
+	backorderETA, err := parseDate(formString(r, "backorder_eta"))
+	if err != nil {
+		s.renderDocumentError(w, r, "La fecha estimada de entrega no es válida.")
+		return
+	}
+
+	products := r.Form["product_id"]
+	descriptions := r.Form["description"]
+	quantities := r.Form["qty"]
+	prices := r.Form["price"]
+	discounts := r.Form["discount"]
+	kinds := r.Form["item_kind"]
+	taxKinds := r.Form["tax_kind"]
+	fulfillments := r.Form["fulfillment"]
+
+	var lines []service.DocumentLineInput
+	max := len(products)
+	for i := 0; i < max; i++ {
+		productID := strings.TrimSpace(at(products, i))
+		description := at(descriptions, i)
+		itemKind := strings.TrimSpace(at(kinds, i))
+		if itemKind == "" {
+			if productID != "" {
+				itemKind = domain.ItemProduct
+			} else {
+				itemKind = domain.ItemService
+			}
+		}
+		if productID == "" && strings.TrimSpace(description) == "" && strings.TrimSpace(at(prices, i)) == "" {
+			continue
+		}
+		if itemKind == domain.ItemProduct && productID == "" {
+			s.renderDocumentError(w, r, "La línea "+strconv.Itoa(i+1)+" está marcada como producto pero no tiene un producto seleccionado. Elige uno o cámbiala a servicio.")
+			return
+		}
+		if itemKind != domain.ItemProduct && productID != "" {
+			s.renderDocumentError(w, r, "La línea "+strconv.Itoa(i+1)+" es un servicio y no debe llevar producto.")
+			return
+		}
+		qty, _ := strconv.Atoi(strings.TrimSpace(at(quantities, i)))
+		if qty <= 0 {
+			qty = 1
+		}
+		price, err := parseMoneyToCents(at(prices, i))
+		if err != nil {
+			s.renderDocumentError(w, r, "Precio inválido en la línea "+strconv.Itoa(i+1)+".")
+			return
+		}
+		discount, err := parseMoneyToCents(at(discounts, i))
+		if err != nil {
+			s.renderDocumentError(w, r, "Descuento inválido en la línea "+strconv.Itoa(i+1)+".")
+			return
+		}
+		lines = append(lines, service.DocumentLineInput{
+			ProductID: productID, Description: description, Quantity: qty,
+			UnitPrice: price, Discount: discount,
+			ItemKind: itemKind, TaxKind: at(taxKinds, i), Fulfillment: at(fulfillments, i),
+		})
+	}
+
+	doc, err := s.svc.CreateDocument(r.Context(), service.DocumentInput{
+		DocType:          formString(r, "doc_type"),
+		CustomerID:       formString(r, "customer_id"),
+		Notes:            formString(r, "notes"),
+		PricesIncludeTax: formBool(r, "include_tax"),
+		OperationDate:    operationDate,
+		BackorderETA:     backorderETA,
+		Lines:            lines,
+	})
+	if err != nil {
+		s.renderDocumentError(w, r, fieldErrorText(err))
+		return
+	}
+	issues, _ := s.svc.DocumentStockIssues(r.Context(), doc)
+	if len(issues) > 0 {
+		s.redirectWith(w, r, "/documentos/"+doc.ID,
+			"Documento "+doc.InternalNumber+" guardado como borrador. "+service.StockIssueText(issues), "err")
+		return
+	}
+	s.redirectWith(w, r, "/documentos/"+doc.ID, "Documento "+doc.InternalNumber+" creado.", "ok")
+}
+
+func (s *Server) renderDocumentError(w http.ResponseWriter, r *http.Request, message string) {
+	customers, _ := s.svc.Customers(r.Context(), false)
+	products, _ := s.svc.Store().ListProducts(r.Context(), store.ProductFilter{Limit: 500})
+	s.render(w, r, "document_new.html", documentNewPageData{
+		baseData:    s.base(r.Context(), r, "Nueva cotización / factura", "documents"),
+		Customers:   customers,
+		Products:    products,
+		Error:       message,
+		DefaultRows: 8,
+	}, http.StatusUnprocessableEntity)
+}
+
+type documentDetailData struct {
+	baseData
+	Document    domain.Document
+	StockIssues []service.StockIssue
+	HasProducts bool
+	Error       string
+}
+
+func (s *Server) documentDetail(w http.ResponseWriter, r *http.Request) {
+	doc, err := s.svc.Document(r.Context(), r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	issues, _ := s.svc.DocumentStockIssues(r.Context(), doc)
+	hasProducts := false
+	for _, line := range doc.Lines {
+		if line.ItemKind == domain.ItemProduct {
+			hasProducts = true
+			break
+		}
+	}
+	s.render(w, r, "document_detail.html", documentDetailData{
+		baseData:    s.base(r.Context(), r, doc.InternalNumber, "documents"),
+		Document:    doc,
+		StockIssues: issues,
+		HasProducts: hasProducts,
+	}, http.StatusOK)
+}
+
+func (s *Server) documentSetBackorders(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		return
+	}
+	id := r.PathValue("id")
+	eta, err := parseDate(formString(r, "backorder_eta"))
+	if err != nil {
+		s.redirectWith(w, r, "/documentos/"+id, "La fecha de entrega no es válida.", "err")
+		return
+	}
+	doc, err := s.svc.SetDocumentBackorders(r.Context(), id, service.BackorderSelection{
+		LineIDs:      r.Form["backorder_line"],
+		BackorderETA: eta,
+	})
+	if err != nil {
+		s.redirectWith(w, r, "/documentos/"+id, fieldErrorText(err), "err")
+		return
+	}
+	issues, _ := s.svc.DocumentStockIssues(r.Context(), doc)
+	if len(issues) > 0 {
+		s.redirectWith(w, r, "/documentos/"+id,
+			"Se actualizaron las líneas. Aún hay faltantes: "+service.StockIssueText(issues), "err")
+		return
+	}
+	s.redirectWith(w, r, "/documentos/"+id, "Líneas bajo pedido actualizadas. Ya puedes emitir.", "ok")
+}
+
+func (s *Server) backordersPage(w http.ResponseWriter, r *http.Request) {
+	backorders, err := s.svc.PendingBackorders(r.Context())
+	if err != nil {
+		http.Error(w, "no se pudieron listar los productos bajo pedido", http.StatusInternalServerError)
+		return
+	}
+	s.render(w, r, "backorders.html", struct {
+		baseData
+		Backorders []domain.PendingBackorder
+	}{
+		baseData:   s.base(r.Context(), r, "Por pedir", "backorders"),
+		Backorders: backorders,
+	}, http.StatusOK)
+}
+
+func (s *Server) backorderFulfill(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		return
+	}
+	id := r.PathValue("id")
+	quantity := formInt(r, "quantity", 0)
+	if _, err := s.svc.FulfillBackorder(r.Context(), id, quantity); err != nil {
+		s.redirectWith(w, r, "/por-pedir", "No se pudo recibir: "+fieldErrorText(err), "err")
+		return
+	}
+	s.redirectWith(w, r, "/por-pedir", "Entrega registrada y stock descontado.", "ok")
+}
+
+func (s *Server) documentIssue(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	doc, err := s.svc.IssueDocument(r.Context(), id)
+	if err != nil {
+		msg := fieldErrorText(err)
+		if !strings.HasPrefix(msg, "No se puede emitir") {
+			msg = "No se pudo emitir: " + msg
+		}
+		s.redirectWith(w, r, "/documentos/"+id, msg, "err")
+		return
+	}
+	s.redirectWith(w, r, "/documentos/"+id, "Documento "+doc.InternalNumber+" emitido.", "ok")
+}
+
+func (s *Server) documentCancel(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		return
+	}
+	id := r.PathValue("id")
+	credit, err := s.svc.CancelDocument(r.Context(), id, formString(r, "reason"))
+	if err != nil {
+		s.redirectWith(w, r, "/documentos/"+id, "No se pudo anular: "+fieldErrorText(err), "err")
+		return
+	}
+	s.redirectWith(w, r, "/documentos/"+credit.ID, "Documento anulado. Nota de crédito "+credit.InternalNumber+".", "ok")
+}
+
+func (s *Server) documentPayment(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "formulario inválido", http.StatusBadRequest)
+		return
+	}
+	id := r.PathValue("id")
+	amount, err := parseMoneyToCents(formString(r, "amount"))
+	if err != nil || amount == nil {
+		s.redirectWith(w, r, "/documentos/"+id, "Monto de pago inválido.", "err")
+		return
+	}
+	var rate *int64
+	if raw := strings.TrimSpace(formString(r, "rate")); raw != "" {
+		value, err := strconv.ParseFloat(raw, 64)
+		if err != nil || value <= 0 {
+			s.redirectWith(w, r, "/documentos/"+id, "Tasa de pago inválida.", "err")
+			return
+		}
+		micros := int64(value*1_000_000 + 0.5)
+		rate = &micros
+	}
+	if err := s.svc.AddPayment(r.Context(), id, service.PaymentInput{
+		Method:    formString(r, "method"),
+		Currency:  formString(r, "currency"),
+		Amount:    *amount,
+		Rate:      rate,
+		Reference: formString(r, "reference"),
+	}); err != nil {
+		s.redirectWith(w, r, "/documentos/"+id, "No se pudo registrar el pago: "+fieldErrorText(err), "err")
+		return
+	}
+	s.redirectWith(w, r, "/documentos/"+id, "Pago registrado.", "ok")
+}
+
+func (s *Server) receivablesPage(w http.ResponseWriter, r *http.Request) {
+	docs, err := s.svc.Receivables(r.Context())
+	if err != nil {
+		http.Error(w, "no se pudo calcular la cartera", http.StatusInternalServerError)
+		return
+	}
+	s.render(w, r, "receivables.html", documentsPageData{
+		baseData:  s.base(r.Context(), r, "Cuentas por cobrar", "receivables"),
+		Documents: docs,
+		Total:     len(docs),
+	}, http.StatusOK)
+}
+
+// ---- Libros ----
+
+func (s *Server) salesBookCSV(w http.ResponseWriter, r *http.Request) {
+	month := validMonth(r.URL.Query().Get("mes"))
+	rows, err := s.svc.Store().SalesBook(r.Context(), month)
+	if err != nil {
+		http.Error(w, "no se pudo generar el libro", http.StatusInternalServerError)
+		return
+	}
+	s.writeCSV(w, "libro_ventas_"+month+".csv", func(cw *csv.Writer) {
+		_ = cw.Write([]string{"Documento", "Fecha", "Cliente", "RIF", "Tipo", "Estado", "Fiscal",
+			"Base USD", "IVA USD", "Total USD", "Total Bs"})
+		for _, row := range rows {
+			_ = cw.Write([]string{
+				csvCell(row.Number), row.IssuedAt.Format("02/01/2006"),
+				csvCell(row.Customer), csvCell(row.CustomerRIF),
+				domain.DocTypeLabel(row.DocType), domain.DocStatusLabel(row.Status),
+				row.Fiscal, money(row.NetUSD), money(row.TaxUSD), money(row.TotalUSD),
+				optMoney(row.TotalVES),
+			})
+		}
+	})
+}
+
+func (s *Server) purchasesBookCSV(w http.ResponseWriter, r *http.Request) {
+	month := validMonth(r.URL.Query().Get("mes"))
+	rows, err := s.svc.Store().PurchasesBook(r.Context(), month)
+	if err != nil {
+		http.Error(w, "no se pudo generar el libro", http.StatusInternalServerError)
+		return
+	}
+	s.writeCSV(w, "libro_compras_"+month+".csv", func(cw *csv.Writer) {
+		_ = cw.Write([]string{"Recibo", "Proveedor", "RIF", "Factura", "Fecha", "Moneda",
+			"Base USD", "IVA USD", "Total USD"})
+		for _, row := range rows {
+			_ = cw.Write([]string{
+				row.ImportID, csvCell(row.Vendor), csvCell(row.VendorRIF),
+				csvCell(row.InvoiceNumber), row.ReceiptDate, row.Currency,
+				optMoney(row.Subtotal), optMoney(row.Tax), optMoney(row.Total),
+			})
+		}
+	})
+}
+
+func (s *Server) writeCSV(w http.ResponseWriter, filename string, fill func(*csv.Writer)) {
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF})
+	cw := csv.NewWriter(w)
+	fill(cw)
+	cw.Flush()
+}
+
+func csvCell(v string) string {
+	v = strings.TrimSpace(v)
+	if v != "" && strings.ContainsRune("=+-@", rune(v[0])) {
+		return "'" + v
+	}
+	return v
+}
+
+func money(cents int64) string { return fmt.Sprintf("%.2f", float64(cents)/100) }
+
+func optMoney(cents *int64) string {
+	if cents == nil {
+		return ""
+	}
+	return money(*cents)
+}
+
+func validMonth(raw string) string {
+	t, err := time.Parse("2006-01", strings.TrimSpace(raw))
+	if err != nil {
+		return time.Now().UTC().Format("2006-01")
+	}
+	return t.Format("2006-01")
+}
+
+func at(values []string, i int) string {
+	if i < 0 || i >= len(values) {
+		return ""
+	}
+	return values[i]
+}

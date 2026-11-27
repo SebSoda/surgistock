@@ -1,0 +1,38 @@
+{{define "content"}}
+<div class="page narrow">
+  <div class="page-head">
+    <div>
+      <a class="link back" href="/importaciones">← Importaciones</a>
+      <h1>Importar recibo</h1>
+      <p class="muted small">Sube hasta {{.MaxImages}} fotos (JPG, PNG, WebP o GIF, máx. 5 MB).</p>
+    </div>
+  </div>
+
+  {{if not .HasKey}}
+  <div class="flash flash-err" role="status">
+    <span>Falta la API key de Gemini. <a class="link" href="/ajustes">Configúrala en Ajustes</a>.</span>
+  </div>
+  {{end}}
+
+  <form method="post" action="/importaciones" enctype="multipart/form-data" class="card card-tight">
+    <label class="field">
+      <span>Fotos del recibo</span>
+      <input type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
+    </label>
+    <p class="hint tight">Recibo completo, buena luz y sin recortar totales. Si tiene varias páginas, súbelas juntas.</p>
+    <div class="form-actions">
+      <a class="btn btn-ghost btn-sm" href="/importaciones">Cancelar</a>
+      <button class="btn btn-primary btn-sm" type="submit" {{if not .HasKey}}disabled{{end}}>Analizar recibo con Gemini</button>
+    </div>
+  </form>
+
+  <details class="card card-tight raw-card">
+    <summary>Cómo funciona</summary>
+    <ol class="steps tight">
+      <li>Gemini extrae factura, ítems, cantidades y precios (solo si están en USD).</li>
+      <li>Revisas y corriges todo: proveedor, n.º de factura, ítems y categorías en lote.</li>
+      <li>Al confirmar se vinculan o crean productos y se registra la entrada de stock.</li>
+    </ol>
+  </details>
+</div>
+{{end}}

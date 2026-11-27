@@ -1,0 +1,63 @@
+{{define "content"}}
+{{$alerts := add .Metrics.LowStock .Metrics.OutOfStock}}
+<div class="page page-tight">
+  <div class="page-head tight">
+    <div>
+      <h1>Catálogo</h1>
+      <p class="muted small">
+        {{.Metrics.TotalSKUs}} referencias · {{.Metrics.TotalUnits}} unidades ·
+        {{if gt $alerts 0}}<strong class="warn-text">{{$alerts}} alertas</strong>{{else}}stock al día{{end}}
+        {{if gt .Metrics.OutOfStock 0}} · {{.Metrics.OutOfStock}} agotados{{end}}
+      </p>
+    </div>
+    <div class="page-actions">
+      {{if .CanWriteInventory}}
+      <a class="btn btn-primary btn-sm" href="/productos/nuevo">+ Nuevo producto</a>
+      {{end}}
+      {{if .User.CanWriteReceipts}}
+      <a class="btn btn-soft btn-sm" href="/importaciones/nuevo">Importar recibo</a>
+      {{end}}
+      <a class="btn btn-soft btn-sm" href="{{.ExportHref}}">Exportar CSV</a>
+    </div>
+  </div>
+
+  {{if or (gt .Expiry.Expired 0) (gt .Expiry.In30 0)}}
+  <div class="flash flash-err" role="status">
+    {{if gt .Expiry.Expired 0}}{{.Expiry.Expired}} lote(s) vencido(s).{{end}}
+    {{if gt .Expiry.In30 0}}{{.Expiry.In30}} lote(s) vencen en 30 días.{{end}}
+  </div>
+  {{end}}
+
+  <form class="card filters card-tight" method="get" action="/">
+    <div class="filters-row">
+      <div class="search">
+        <input type="search" name="q" value="{{.Filter.Q}}" placeholder="Buscar SKU, nombre o categoría…" aria-label="Buscar">
+        <button class="btn btn-primary btn-sm" type="submit">Buscar</button>
+      </div>
+      <label class="field">
+        <span>Categoría</span>
+        <select name="cat">
+          <option value="">Todas</option>
+          {{range .Categories}}
+          <option value="{{.ID}}" {{if eq $.Filter.CategoryID .ID}}selected{{end}}>{{.Label}}</option>
+          {{end}}
+        </select>
+      </label>
+      <label class="field">
+        <span>Stock</span>
+        <select name="stock">
+          <option value="">Todos</option>
+          <option value="available" {{if eq .Filter.Stock "available"}}selected{{end}}>Disponible</option>
+          <option value="low" {{if eq .Filter.Stock "low"}}selected{{end}}>Stock bajo</option>
+          <option value="out" {{if eq .Filter.Stock "out"}}selected{{end}}>Agotado</option>
+        </select>
+      </label>
+      <a class="btn btn-ghost btn-sm" href="/">Limpiar</a>
+    </div>
+  </form>
+
+  <section id="catalog">
+    {{template "table" .}}
+  </section>
+</div>
+{{end}}

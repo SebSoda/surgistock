@@ -1,0 +1,53 @@
+{{define "table"}}
+<div class="catalog-summary">
+  <span>{{.Total}} referencia{{if ne .Total 1}}s{{end}} · página {{.Page}} de {{.TotalPages}}</span>
+</div>
+
+{{if not .Products}}
+<div class="card empty">
+  <h2>No se encontraron productos</h2>
+  <div class="empty-actions">
+    <a class="btn btn-soft" href="/">Restablecer filtros</a>
+    {{if .CanWriteInventory}}<a class="btn btn-primary" href="/productos/nuevo">Registrar producto</a>{{end}}
+  </div>
+</div>
+{{else}}
+<div class="card table-card">
+  <div class="table-scroll">
+    <table class="data-table compact">
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Categoría</th>
+          <th class="center">Stock</th>
+          <th class="right">Precio USD</th>
+          <th class="right"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Products}}
+        <tr>
+          <td>
+            <a class="sku" href="/productos/{{.ID}}">{{.SKU}}</a>
+            <div class="strong">{{.Name}}</div>
+          </td>
+          <td class="small">{{if .ParentCategoryName}}{{.ParentCategoryName}} / {{end}}{{.CategoryName}}</td>
+          <td class="center"><span class="status {{stockClass .}}">{{.Stock}} · {{stockWord .}}</span></td>
+          <td class="right mono">{{if .ForSale}}${{usd .PriceUSDCents}}{{else}}<span class="muted">—</span>{{end}}</td>
+          <td class="right"><a class="link" href="/productos/{{.ID}}">Ver →</a></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
+
+{{if gt .TotalPages 1}}
+<nav class="pagination" aria-label="Paginación del catálogo">
+  {{if gt .Page 1}}<a class="btn btn-soft btn-sm" href="{{.PrevHref}}">← Anterior</a>{{end}}
+  <span class="muted">Página {{.Page}} de {{.TotalPages}}</span>
+  {{if lt .Page .TotalPages}}<a class="btn btn-soft btn-sm" href="{{.NextHref}}">Siguiente →</a>{{end}}
+</nav>
+{{end}}
+{{end}}

@@ -1,0 +1,23 @@
+{{define "auth"}}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · SurgiStock</title>
+  <meta name="description" content="Sistema de gestión y control de inventario de instrumental y equipos quirúrgicos.">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/theme.js"></script>
+</head>
+<body class="auth-body">
+  <main class="auth-shell">
+    <div class="auth-brand">
+      <span class="brand-mark">S+</span>
+      <span class="brand-text"><strong>SurgiStock</strong></span>
+    </div>
+
+    {{template "auth_content" .}}
+  </main>
+</body>
+</html>
+{{end}}

@@ -1,0 +1,6 @@
+{
+  "summary":  "Plan de implementación detallado para las mejoras del Sistema de Inventario Quirúrgico (SurgiStock):\n- Generación automatizada de SKU (ej. EP-CO-1000).\n- Creación diferida de categorías al guardar producto.\n- Módulo dedicado de Gestión de Categorías en la barra superior con soporte para renombrar, mover productos y reasignación al eliminar subcategorías.\n- Estructura de costos y precios en USD con tasa de cambio dólar y estado de venta ('No especificado' / 'No disponible para la venta').\n- Selector interactivo de compatibilidad con navegación por categoría, buscador por nombre y reconocimiento de SKU.",
+  "updatedAt":  "2026-11-09T05:18:28.479272507Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

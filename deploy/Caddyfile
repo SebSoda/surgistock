@@ -1,0 +1,36 @@
+# Caddy delante de SurgiStock.
+#
+# El binario Go escucha solo en 127.0.0.1:8080. Caddy termina TLS y es el
+# único punto de entrada desde la LAN o la VPN.
+#
+# Uso:
+#   caddy run --config deploy/Caddyfile
+#
+# La primera vez, confía en la CA local en cada equipo cliente:
+#   caddy trust
+#
+# Sustituye "surgistock.lan" por el nombre que resuelvan los equipos del
+# grupo (DNS interno o entrada en hosts). No uses una IP para el certificado:
+# los certificados internos se emiten por nombre.
+
+{
+	admin off
+	local_certs
+}
+
+https://surgistock.lan:8443 {
+	tls internal
+
+	encode zstd gzip
+
+	# El servidor Go ya envía CSP, nosniff, frame-options, referrer-policy
+	# y permissions-policy. Aquí solo se añade lo que depende del proxy.
+	header -Server
+
+	# Actívalo cuando el certificado sea de confianza y el nombre sea estable.
+	# header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Forwarded-Proto https
+	}
+}
