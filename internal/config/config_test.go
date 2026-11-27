@@ -76,3 +76,27 @@ func TestBackupRetentionFloor(t *testing.T) {
 		t.Errorf("BackupRetention = %d, esperado 1", cfg.BackupRetention)
 	}
 }
+
+func TestLoadUsesPlatformPort(t *testing.T) {
+	t.Setenv("SURGISTOCK_ADDR", "")
+	t.Setenv("PORT", "10000")
+	if cfg := Load(); cfg.Addr != "0.0.0.0:10000" {
+		t.Errorf("Addr = %q, esperado 0.0.0.0:10000", cfg.Addr)
+	}
+}
+
+func TestLoadPrefersExplicitAddr(t *testing.T) {
+	t.Setenv("SURGISTOCK_ADDR", "127.0.0.1:9090")
+	t.Setenv("PORT", "10000")
+	if cfg := Load(); cfg.Addr != "127.0.0.1:9090" {
+		t.Errorf("Addr = %q, esperado 127.0.0.1:9090", cfg.Addr)
+	}
+}
+
+func TestLoadDefaultsToLoopback(t *testing.T) {
+	t.Setenv("SURGISTOCK_ADDR", "")
+	t.Setenv("PORT", "")
+	if cfg := Load(); cfg.Addr != "127.0.0.1:8080" {
+		t.Errorf("Addr = %q, esperado 127.0.0.1:8080", cfg.Addr)
+	}
+}

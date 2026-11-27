@@ -1,0 +1,27 @@
+# Demo en Render con el plan free.
+#
+# El plan free no ofrece disco persistente: al reiniciar o redesplegar, la base
+# SQLite se crea de nuevo y SURGISTOCK_SEED vuelve a cargar el catálogo demo.
+# Para conservar datos hace falta un plan pagado con un disco montado en
+# /app/data (el mismo valor de SURGISTOCK_DATA_DIR).
+services:
+  - type: web
+    name: surgistock
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      # Render pide este valor al crear el blueprint. No lo dejes en "admin".
+      - key: SURGISTOCK_ADMIN_PASSWORD
+        sync: false
+      - key: SURGISTOCK_SEED
+        value: "true"
+      - key: SURGISTOCK_BACKUP
+        value: "false"
+      - key: SURGISTOCK_DATA_DIR
+        value: /app/data
+      - key: TZ
+        value: America/Caracas

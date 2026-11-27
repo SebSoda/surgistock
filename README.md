@@ -74,7 +74,7 @@ Dentro de esa raíz viven `surgistock.db`, `uploads/`, `backups/` y `master.key`
 |---|---|---|---|
 | — | `SURGISTOCK_MASTER_KEY` | clave local automática | Opcional: 64 hex, base64 o frase; si se omite se usa `<data>/master.key` |
 | — | `SURGISTOCK_DATA_DIR` | raíz del módulo | Raíz de datos (db, uploads, backups) |
-| `-addr` | `SURGISTOCK_ADDR` | `127.0.0.1:8080` | Dirección de escucha (loopback) |
+| `-addr` | `SURGISTOCK_ADDR` | `127.0.0.1:8080` | Dirección de escucha. Si se define `PORT` (Render, Railway, Fly), escucha en `0.0.0.0:$PORT` |
 | `-db` | `SURGISTOCK_DB` | `<data>/surgistock.db` | Archivo SQLite (se crea solo) |
 | — | `SURGISTOCK_UPLOADS` | `<data>/uploads` | Directorio de imágenes de producto |
 | — | `SURGISTOCK_BACKUPS` | `<data>/backups` | Directorio de respaldos cifrados |
@@ -95,6 +95,30 @@ caddy run --config deploy/Caddyfile
 
 Ver `deploy/Caddyfile`. No expongas el puerto 8080 directamente: sin TLS, las
 cookies de sesión no pueden ser `Secure` y el login quedaría inutilizable.
+
+### Demo en Render (plan free)
+
+El repositorio incluye `Dockerfile` y `render.yaml`. El plan free de Render no
+tiene disco persistente: al reiniciar o redesplegar, la base SQLite se crea de
+nuevo y el catálogo demo se vuelve a sembrar. Es lo esperado para una demo.
+
+Atajo: <https://render.com/deploy?repo=https://github.com/SebSoda/surgistock>
+
+1. En Render: **New → Blueprint**, conecta `SebSoda/surgistock` y aplica. Si el
+   nombre `surgistock` ya está ocupado en `onrender.com`, Render pedirá otro.
+2. Cuando lo pida, define `SURGISTOCK_ADMIN_PASSWORD` con una contraseña real
+   (no dejes `admin`).
+3. Espera el build y abre la URL `https://surgistock-xxxx.onrender.com`.
+4. Entra con `admin` y la contraseña elegida.
+
+El servicio free se suspende tras unos 15 minutos sin uso; la primera visita
+tarda alrededor de un minuto en despertarlo. El login se pierde al reiniciar
+porque las sesiones viven en la base efímera.
+
+Para conservar datos entre reinicios hace falta un plan pagado con un disco
+persistente montado en `/app/data`, que es el valor de `SURGISTOCK_DATA_DIR` en
+`render.yaml`. Si prefieres crear el servicio a mano: **New → Web Service →
+Docker**, health check `/healthz` y las mismas variables del blueprint.
 
 ## Usuarios, roles y acceso
 

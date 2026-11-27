@@ -35,7 +35,7 @@ func Load() Config {
 	dataDir := resolveDataDir()
 
 	cfg := Config{
-		Addr:            env("SURGISTOCK_ADDR", "127.0.0.1:8080"),
+		Addr:            resolveAddr(),
 		DataDir:         dataDir,
 		DBPath:          resolveUnder(dataDir, os.Getenv("SURGISTOCK_DB"), "surgistock.db"),
 		UploadsDir:      resolveUnder(dataDir, os.Getenv("SURGISTOCK_UPLOADS"), "uploads"),
@@ -55,6 +55,20 @@ func Load() Config {
 		cfg.Addr = ":" + cfg.Addr
 	}
 	return cfg
+}
+
+// resolveAddr decide dónde escucha el servidor. SURGISTOCK_ADDR manda; si no
+// está definida, PORT permite desplegar en PaaS (Render, Railway, Fly) que
+// asignan el puerto por entorno. Sin ninguna de las dos queda en loopback,
+// que es el modo seguro para uso local.
+func resolveAddr() string {
+	if raw := strings.TrimSpace(os.Getenv("SURGISTOCK_ADDR")); raw != "" {
+		return raw
+	}
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		return "0.0.0.0:" + strings.TrimPrefix(port, ":")
+	}
+	return "127.0.0.1:8080"
 }
 
 // resolveDataDir determina la raíz de datos:

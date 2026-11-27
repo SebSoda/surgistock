@@ -1,0 +1,31 @@
+.git
+.gitignore
+.github
+.vscode
+.idea
+
+# Datos locales y secretos
+data
+*.db
+*.db-wal
+*.db-shm
+*.key
+*.pem
+.env
+.env.*
+
+# Artefactos de compilación
+bin
+dist
+*.exe
+*.log
+
+# Dependencias del front antiguo
+legacy-react/node_modules
+legacy-react/dist
+
+# Documentación y utilidades que no entran al binario
+README.md
+PLAN_IMPLEMENTACION.txt
+Makefile
+deploy
