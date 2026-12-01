@@ -280,6 +280,7 @@
       <table class="table compact">
         <thead>
           <tr>
+            <th>Código</th>
             <th>Producto</th>
             <th>Cant.</th>
             <th>Precio</th>
@@ -290,16 +291,13 @@
         <tbody>
           {{range .Done}}
           <tr class="item-row status-{{.Status}}">
+            <td class="nowrap">
+              {{if .ProductSKU}}<a class="sku" href="/productos/{{.ProductIDValue}}">{{.ProductSKU}}</a>
+              {{else if .ItemCode}}<span class="mono small">{{.ItemCode}}</span>
+              {{else}}<span class="muted small">—</span>{{end}}
+            </td>
             <td>
               <strong>{{.Name}}</strong>
-              {{if .ItemCode}}<span class="muted small"> · {{.ItemCode}}</span>{{end}}
-              {{if eq .Status "importado"}}
-                {{if .LinkProductSKU}}
-                <div class="small muted">Vinculado a <a class="sku" href="/productos/{{.ProductIDValue}}">{{.ProductSKU}}</a></div>
-                {{else if .ProductSKU}}
-                <div class="small"><a class="sku" href="/productos/{{.ProductIDValue}}">{{.ProductSKU}}</a></div>
-                {{end}}
-              {{end}}
               {{if .ErrorMessage}}<div class="error-text small">{{.ErrorMessage}}</div>{{end}}
             </td>
             <td>{{.Quantity}}{{if .Unit}} <span class="muted small">{{.Unit}}</span>{{end}}</td>

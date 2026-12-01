@@ -47,6 +47,7 @@
           <thead>
             <tr>
               <th style="width:110px">Tipo</th>
+              <th style="width:110px">Código</th>
               <th style="width:26%">Producto</th>
               <th>Descripción</th>
               <th style="width:64px">Cant.</th>
@@ -66,10 +67,11 @@
                   <option value="other">Otro</option>
                 </select>
               </td>
+              <td class="mono small line-sku" aria-live="polite">—</td>
               <td>
                 <select name="product_id">
                   <option value="">— Seleccionar producto —</option>
-                  {{range $.Products}}<option value="{{.ID}}" data-price="{{if .PriceUSDCents}}{{moneyPtr .PriceUSDCents}}{{end}}" data-desc="{{.Name}}" data-stock="{{.Stock}}">{{.SKU}} · {{.Name}} · {{if gt .Stock 0}}{{.Stock}} disp.{{else}}sin stock{{end}}</option>{{end}}
+                  {{range $.Products}}<option value="{{.ID}}" data-sku="{{.SKU}}" data-price="{{if .PriceUSDCents}}{{moneyPtr .PriceUSDCents}}{{end}}" data-desc="{{.Name}}" data-stock="{{.Stock}}">{{.SKU}} · {{.Name}} · {{if gt .Stock 0}}{{.Stock}} disp.{{else}}sin stock{{end}}</option>{{end}}
                 </select>
                 <span class="line-stock"></span>
               </td>

@@ -82,17 +82,19 @@
     <div class="table-scroll">
       <table class="table compact doc-table">
         <thead>
-          <tr><th>Descripción</th><th class="center">Cant.</th><th class="right">Precio</th><th class="right">Desc.</th><th class="right">Base</th><th class="center">IVA</th><th class="right">Total</th></tr>
+          <tr><th class="doc-col-code">Código</th><th>Descripción</th><th class="center">Cant.</th><th class="right">Precio</th><th class="right">Desc.</th><th class="right">Base</th><th class="center">IVA</th><th class="right">Total</th></tr>
         </thead>
         <tbody>
           {{range $doc.Lines}}
           <tr>
+            <td class="doc-col-code">
+              {{if .ProductSKU}}{{if .ProductID}}<a class="sku" href="/productos/{{.ProductID}}">{{.ProductSKU}}</a>{{else}}<span class="mono">{{.ProductSKU}}</span>{{end}}{{else}}<span class="muted">—</span>{{end}}
+            </td>
             <td>
               {{.Description}}
               {{if ne .ItemKind "product"}}<span class="tag">{{itemKindLabel .ItemKind}}</span>{{end}}
               {{if eq .Fulfillment "backorder"}}<span class="tag tag-backorder">bajo pedido</span>{{end}}
               {{if gt .BackorderPending 0}}<span class="tag tag-backorder">{{.BackorderPending}} pendiente(s)</span>{{end}}
-              {{if .ProductSKU}}<div class="small muted mono">{{.ProductSKU}}</div>{{end}}
             </td>
             <td class="center mono">{{.Quantity}}</td>
             <td class="right mono">${{money .UnitPriceUSD}}</td>
@@ -156,11 +158,12 @@
     </div>
     <div class="table-scroll">
       <table class="table compact">
-        <thead><tr><th>Producto</th><th class="right">Facturado</th><th class="right">Entregado</th><th class="right">Pendiente</th><th>Entrega estimada</th><th>Estado</th></tr></thead>
+        <thead><tr><th>Código</th><th>Producto</th><th class="right">Facturado</th><th class="right">Entregado</th><th class="right">Pendiente</th><th>Entrega estimada</th><th>Estado</th></tr></thead>
         <tbody>
           {{range $doc.Backorders}}
           <tr>
-            <td>{{.ProductName}}{{if .ProductSKU}}<div class="small muted mono">{{.ProductSKU}}</div>{{end}}</td>
+            <td class="nowrap">{{if .ProductSKU}}<a class="sku" href="/productos/{{.ProductID}}">{{.ProductSKU}}</a>{{else}}<span class="muted">—</span>{{end}}</td>
+            <td>{{.ProductName}}</td>
             <td class="right mono">{{.Quantity}}</td>
             <td class="right mono">{{.FulfilledQuantity}}</td>
             <td class="right mono"><strong>{{.Pending}}</strong></td>

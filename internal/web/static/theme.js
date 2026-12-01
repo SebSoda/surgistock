@@ -9,6 +9,9 @@
     if (localStorage.getItem("surgistock_sidebar") === "1") {
       document.documentElement.classList.add("sidebar-collapsed");
     }
+    if (localStorage.getItem("surgistock_simple") === "1") {
+      document.documentElement.classList.add("simple-ui");
+    }
   } catch (e) {
     /* modo privado o almacenamiento bloqueado: se usa el tema por defecto */
   }

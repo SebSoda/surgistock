@@ -1217,3 +1217,73 @@ textarea { min-height: 62px; }
   .doc-sheet { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
   body { font-size: 11.5px; background: #fff !important; }
 }
+
+/* ============================================
+   Columnas de código
+   ============================================ */
+.nowrap { white-space: nowrap; }
+.doc-col-code { width: 100px; }
+.doc-table td.doc-col-code { white-space: nowrap; }
+
+/* ============================================
+   Vista simple (accesibilidad, activada con JS)
+   ============================================ */
+.simple-toggle { width: auto; display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; }
+.simple-toggle-label { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+html.simple-ui .simple-toggle {
+  background: var(--primary-light);
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+html.simple-ui body { font-size: 16px; line-height: 1.65; }
+html.simple-ui h1 { font-size: 28px; }
+html.simple-ui h2 { font-size: 18px; }
+html.simple-ui h3 { font-size: 16px; }
+html.simple-ui p, html.simple-ui li { font-size: 15px; }
+html.simple-ui .small { font-size: 14px; }
+html.simple-ui .muted { color: var(--ink-2); }
+html.simple-ui a:not(.btn):not(.nav-item):not(.sku):not(.brand) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+html.simple-ui .header-title strong { font-size: 15px; }
+
+html.simple-ui .table, html.simple-ui .data-table { font-size: 15px; }
+html.simple-ui .table.compact th, html.simple-ui .data-table.compact th { font-size: 13.5px; padding: 10px 12px; }
+html.simple-ui .table.compact td, html.simple-ui .data-table.compact td { font-size: 14.5px; padding: 11px 12px; }
+html.simple-ui .table thead th, html.simple-ui .data-table thead th { font-size: 13.5px; }
+html.simple-ui .tag, html.simple-ui .status { font-size: 12px; padding: 4px 10px; }
+html.simple-ui .sku { font-size: 12.5px; padding: 3px 8px; }
+html.simple-ui .catalog-summary { font-size: 14px; }
+
+html.simple-ui .btn { min-height: 42px; padding-left: 16px; padding-right: 16px; font-size: 15px; }
+html.simple-ui .btn-sm { min-height: 36px; font-size: 14px; }
+html.simple-ui .icon-btn { width: 42px; height: 42px; }
+html.simple-ui .simple-toggle { width: auto; }
+html.simple-ui .field input, html.simple-ui .field select, html.simple-ui .field textarea { min-height: 42px; font-size: 15px; }
+html.simple-ui .field span { font-size: 13.5px; }
+html.simple-ui .nav-label { font-size: 15px; }
+html.simple-ui .nav-item { padding-top: 12px; padding-bottom: 12px; }
+html.simple-ui .flash { font-size: 15px; padding: 14px 16px; }
+
+html.simple-ui .hint {
+  font-size: 14px; line-height: 1.55;
+  padding: 10px 12px; border-radius: 8px;
+  background: var(--gray-soft);
+  border-left: 3px solid var(--primary);
+}
+html.simple-ui .line-stock { font-size: 13px; }
+html.simple-ui .doc-legal { font-size: 12px; }
+
+@media (max-width: 900px) {
+  .simple-toggle-label { display: none; }
+  .simple-toggle { width: 38px; padding: 0; justify-content: center; }
+  html.simple-ui .simple-toggle { width: 42px; }
+}
+
+@media print {
+  html.simple-ui body { font-size: 11.5px; }
+  html.simple-ui .doc-legal { font-size: 10px; }
+}
+

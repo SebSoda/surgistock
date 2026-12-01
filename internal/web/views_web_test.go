@@ -1,10 +1,12 @@
 package web_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"surgistock/internal/domain"
+	"surgistock/internal/service"
 )
 
 func TestDashboardIsCompact(t *testing.T) {
@@ -19,6 +21,27 @@ func TestDashboardIsCompact(t *testing.T) {
 	}
 	if !strings.Contains(body, "<table") && !strings.Contains(body, "No se encontraron productos") {
 		t.Fatal("falta la tabla o el estado vacío del catálogo")
+	}
+}
+
+func TestTablesShowProductCodeColumn(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := context.Background()
+	cat, err := ts.svc.CreateCategory(ctx, "Instrumental de prueba", "")
+	if err != nil {
+		t.Fatalf("categoría: %v", err)
+	}
+	if _, err := ts.svc.CreateProduct(ctx, service.CreateProductInput{
+		Name: "Pinza de prueba", CategoryID: cat.ID, Stock: 2,
+	}); err != nil {
+		t.Fatalf("producto: %v", err)
+	}
+
+	for _, path := range []string{"/", "/por-pedir", "/documentos/nuevo"} {
+		body := ts.get(t, path).Body.String()
+		if !strings.Contains(body, ">Código</th>") {
+			t.Fatalf("%s no muestra la columna Código", path)
+		}
 	}
 }
 

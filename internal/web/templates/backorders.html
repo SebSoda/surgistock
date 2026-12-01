@@ -11,14 +11,15 @@
     <div class="table-scroll">
       <table class="table compact">
         <thead>
-          <tr><th>Documento</th><th>Cliente</th><th>Producto</th><th class="right">Pendiente</th><th>Entrega estimada</th><th>Operación</th><th></th></tr>
+          <tr><th>Documento</th><th>Cliente</th><th>Código</th><th>Producto</th><th class="right">Pendiente</th><th>Entrega estimada</th><th>Operación</th><th></th></tr>
         </thead>
         <tbody>
           {{range .Backorders}}
           <tr>
             <td><a class="mono" href="/documentos/{{.DocumentID}}">{{.DocumentNumber}}</a></td>
             <td>{{if .CustomerName}}{{.CustomerName}}{{else}}<span class="muted">Consumidor final</span>{{end}}</td>
-            <td>{{.ProductName}}{{if .ProductSKU}}<div class="small muted mono">{{.ProductSKU}}</div>{{end}}</td>
+            <td class="nowrap">{{if .ProductSKU}}<a class="sku" href="/productos/{{.ProductID}}">{{.ProductSKU}}</a>{{else}}<span class="muted">—</span>{{end}}</td>
+            <td>{{.ProductName}}</td>
             <td class="right mono"><strong>{{.Pending}}</strong></td>
             <td>{{if .ExpectedAt}}{{dateOnly .ExpectedAt}}{{else}}—{{end}}</td>
             <td>{{if .OperationDate}}{{dateOnly .OperationDate}}{{else}}—{{end}}</td>
@@ -32,7 +33,7 @@
             </td>
           </tr>
           {{else}}
-          <tr><td colspan="7" class="muted small">No hay productos pendientes de entrega.</td></tr>
+          <tr><td colspan="8" class="muted small">No hay productos pendientes de entrega.</td></tr>
           {{end}}
         </tbody>
       </table>

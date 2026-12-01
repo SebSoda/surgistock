@@ -20,6 +20,24 @@
     });
   }
 
+  // Vista simplificada: texto más grande, más contraste y controles amplios.
+  var simpleButton = document.getElementById("simple-toggle");
+  if (simpleButton) {
+    var simpleLabel = simpleButton.querySelector(".simple-toggle-label");
+    var syncSimple = function (enabled) {
+      simpleButton.setAttribute("aria-pressed", enabled ? "true" : "false");
+      simpleButton.title = enabled ? "Quitar vista simple" : "Activar vista simple";
+      simpleButton.setAttribute("aria-label", simpleButton.title);
+      if (simpleLabel) simpleLabel.textContent = enabled ? "Vista normal" : "Vista simple";
+    };
+    syncSimple(document.documentElement.classList.contains("simple-ui"));
+    simpleButton.addEventListener("click", function () {
+      var enabled = document.documentElement.classList.toggle("simple-ui");
+      syncSimple(enabled);
+      try { localStorage.setItem("surgistock_simple", enabled ? "1" : "0"); } catch (e) {}
+    });
+  }
+
   // Cerrar el menú móvil al navegar.
   var navToggle = document.getElementById("nav-toggle");
   if (navToggle) {
@@ -57,14 +75,19 @@
       var kind = row.querySelector('select[name="item_kind"]');
       var qty = row.querySelector('input[name="qty"]');
       var target = row.querySelector(".line-stock");
-      if (!product || !target) return;
+      var skuCell = row.querySelector(".line-sku");
+      if (!product) return;
       var option = product.selectedOptions && product.selectedOptions[0];
       var isProduct = !kind || kind.value === "product";
       if (!isProduct || !product.value || !option) {
+        if (skuCell) skuCell.textContent = "—";
+        if (!target) return;
         target.textContent = "";
         target.className = "line-stock";
         return;
       }
+      if (skuCell) skuCell.textContent = option.getAttribute("data-sku") || "—";
+      if (!target) return;
       var stock = parseInt(option.getAttribute("data-stock") || "0", 10);
       var requested = parseInt((qty && qty.value) || "0", 10);
       if (requested > stock) {
@@ -88,6 +111,8 @@
         row.querySelectorAll("select").forEach(function (select) { select.selectedIndex = 0; });
         var stock = row.querySelector(".line-stock");
         if (stock) { stock.textContent = ""; stock.className = "line-stock"; }
+        var skuCell = row.querySelector(".line-sku");
+        if (skuCell) skuCell.textContent = "—";
         body.appendChild(row);
         updateLineStock(row);
         var first = row.querySelector("select, input");

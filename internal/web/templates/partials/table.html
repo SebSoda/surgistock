@@ -17,6 +17,7 @@
     <table class="data-table compact">
       <thead>
         <tr>
+          <th>Código</th>
           <th>Producto</th>
           <th>Categoría</th>
           <th class="center">Stock</th>
@@ -27,10 +28,8 @@
       <tbody>
         {{range .Products}}
         <tr>
-          <td>
-            <a class="sku" href="/productos/{{.ID}}">{{.SKU}}</a>
-            <div class="strong">{{.Name}}</div>
-          </td>
+          <td class="nowrap"><a class="sku" href="/productos/{{.ID}}">{{.SKU}}</a></td>
+          <td class="strong">{{.Name}}</td>
           <td class="small">{{if .ParentCategoryName}}{{.ParentCategoryName}} / {{end}}{{.CategoryName}}</td>
           <td class="center"><span class="status {{stockClass .}}">{{.Stock}} · {{stockWord .}}</span></td>
           <td class="right mono">{{if .ForSale}}${{usd .PriceUSDCents}}{{else}}<span class="muted">—</span>{{end}}</td>

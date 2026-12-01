@@ -217,8 +217,8 @@ func TestReceiptReviewEditableFlow(t *testing.T) {
 	if !strings.Contains(body, "Guardar datos de la factura") {
 		t.Error("la factura confirmada debía seguir siendo editable")
 	}
-	if !strings.Contains(body, linked.SKU) || !strings.Contains(body, "Vinculado a") {
-		t.Error("el detalle confirmado debía mostrar el SKU y el vínculo del producto")
+	if !strings.Contains(body, linked.SKU) || !strings.Contains(body, "<th>Código</th>") {
+		t.Error("el detalle confirmado debía mostrar el SKU en la columna Código")
 	}
 
 	factura := url.Values{
