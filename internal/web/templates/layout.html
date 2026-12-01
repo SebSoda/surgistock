@@ -133,6 +133,21 @@
     </main>
   </div>
 </div>
+
+<dialog class="modal modal-sm" id="confirm-modal" data-dialog data-no-backdrop aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+  <div class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="confirm-title">Confirmar acción</h2>
+        <p id="confirm-desc" data-confirm-message></p>
+      </div>
+    </header>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close data-confirm-cancel>Cancelar</button>
+      <button class="btn btn-danger" type="button" data-confirm-accept>Confirmar</button>
+    </footer>
+  </div>
+</dialog>
 </body>
 </html>
 {{end}}

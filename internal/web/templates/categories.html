@@ -49,7 +49,7 @@
             <button class="btn btn-ghost btn-sm" type="submit">Renombrar</button>
           </form>
           <form method="post" action="/categorias/{{.ID}}/eliminar" class="inline-form"
-                data-confirm="¿Eliminar la categoría {{.Name}} y su subárbol? Los productos se reasignarán al destino seleccionado.">
+                data-confirm="¿Eliminar la categoría {{.Name}} y su subárbol? Los productos se reasignarán al destino seleccionado." data-confirm-label="Eliminar categoría">
             {{$nodeID := .ID}}
             <select name="destination_id" aria-label="Destino de los productos">
               <option value="">— Destino si hay productos —</option>
@@ -76,7 +76,7 @@
             <button class="btn btn-ghost btn-sm" type="submit">Renombrar</button>
           </form>
           <form method="post" action="/categorias/{{.ID}}/eliminar" class="inline-form"
-                data-confirm="¿Eliminar la subcategoría {{.Name}}?">
+                data-confirm="¿Eliminar la subcategoría {{.Name}}?" data-confirm-label="Eliminar subcategoría">
             {{$childID := .ID}}
             <select name="destination_id" aria-label="Destino de los productos">
               <option value="">— Anexar a la categoría principal —</option>
@@ -95,26 +95,44 @@
   </div>
 
   <section class="card">
-    <h2 class="card-title">Trasladar producto entre categorías</h2>
-    <form method="post" action="/productos/mover" class="field-row three">
-      <label class="field">
-        <span>Producto</span>
-        <select name="product_id" required>
-          <option value="">— Seleccionar —</option>
-          {{range .Products}}<option value="{{.ID}}">{{.SKU}} · {{.Name}}</option>{{end}}
-        </select>
-      </label>
-      <label class="field">
-        <span>Categoría destino</span>
-        <select name="category_id" required>
-          <option value="">— Seleccionar —</option>
-          {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
-        </select>
-      </label>
-      <div class="field align-end">
-        <button class="btn btn-primary" type="submit">Trasladar</button>
-      </div>
-    </form>
+    <div class="card-head">
+      <h2 class="card-title">Trasladar producto entre categorías</h2>
+      <button class="btn btn-soft btn-sm js-only" type="button" data-dialog-open="#transfer-modal">Trasladar producto</button>
+    </div>
+    <p class="hint">El traslado cambia la categoría del producto sin duplicarlo. Los productos con stock conservan sus lotes y movimientos.</p>
   </section>
+
+  <dialog class="modal modal-md" id="transfer-modal" data-dialog data-inline-fallback open aria-labelledby="transfer-modal-title">
+    <form method="post" action="/productos/mover" class="modal-form">
+      <header class="modal-head">
+        <div>
+          <h2 id="transfer-modal-title">Trasladar producto</h2>
+          <p>Elige el producto y la categoría destino.</p>
+        </div>
+        <button type="button" class="icon-btn js-only" data-dialog-close aria-label="Cerrar">×</button>
+      </header>
+      <div class="modal-body">
+        <label class="field">
+          <span>Producto <b class="req">*</b></span>
+          <select name="product_id" required>
+            <option value="">— Seleccionar —</option>
+            {{range .Products}}<option value="{{.ID}}">{{.SKU}} · {{.Name}}</option>{{end}}
+          </select>
+        </label>
+        <label class="field">
+          <span>Categoría destino <b class="req">*</b></span>
+          <select name="category_id" required>
+            <option value="">— Seleccionar —</option>
+            {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+          </select>
+        </label>
+        <p class="hint">Si el producto tiene lotes, se conservan con su vencimiento y existencias.</p>
+      </div>
+      <footer class="modal-actions">
+        <button class="btn btn-soft js-only" type="button" data-dialog-close>Cancelar</button>
+        <button class="btn btn-primary" type="submit">Trasladar</button>
+      </footer>
+    </form>
+  </dialog>
 </div>
 {{end}}

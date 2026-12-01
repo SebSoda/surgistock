@@ -37,7 +37,7 @@
             <td class="small">{{datetimePtr .LastLoginAt}}</td>
             <td class="cell-actions">
               <form method="post" action="/usuarios/{{.ID}}/reset" class="inline-form"
-                    data-confirm="¿Generar una contraseña nueva para {{.Username}}?">
+                    data-confirm="¿Generar una contraseña nueva para {{.Username}}?" data-confirm-label="Generar contraseña">
                 <button class="btn btn-ghost btn-sm" type="submit">Resetear clave</button>
               </form>
               <form method="post" action="/usuarios/{{.ID}}/estado" class="inline-form">

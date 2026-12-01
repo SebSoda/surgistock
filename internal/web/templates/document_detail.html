@@ -15,7 +15,7 @@
       <button class="btn btn-soft btn-sm" type="button" data-print>Imprimir / PDF</button>
       {{if and (eq $doc.Status "borrador") .User.CanWriteBilling}}
       <form method="post" action="/documentos/{{$doc.ID}}/emitir"
-            data-confirm="¿Emitir {{$doc.InternalNumber}}?{{if $doc.MovesStock}} Se descontará stock.{{end}}">
+            data-confirm="¿Emitir {{$doc.InternalNumber}}?{{if $doc.MovesStock}} Se descontará stock.{{end}}" data-confirm-label="Emitir documento">
         <button class="btn btn-primary btn-sm" type="submit">{{if .StockIssues}}Reintentar emisión{{else}}Emitir{{end}}</button>
       </form>
       {{end}}
@@ -217,7 +217,7 @@
       <h2 class="card-title">Anular documento</h2>
       <p class="muted small">Genera una nota de crédito por el total y devuelve el stock a sus lotes originales. No se borra nada.</p>
       <form method="post" action="/documentos/{{$doc.ID}}/anular" class="stack"
-            data-confirm="¿Anular {{$doc.InternalNumber}} y generar nota de crédito?">
+            data-confirm="¿Anular {{$doc.InternalNumber}} y generar nota de crédito?" data-confirm-label="Anular documento">
         <label class="field"><span>Motivo</span><input name="reason" placeholder="Error de digitación, devolución…" required></label>
         <div class="form-actions left"><button class="btn btn-danger btn-sm" type="submit">Anular y generar nota de crédito</button></div>
       </form>

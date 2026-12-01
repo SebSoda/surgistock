@@ -12,7 +12,7 @@
     </div>
     <div class="page-actions">
       {{if .CanWriteInventory}}
-      <a class="btn btn-primary btn-sm" href="/productos/nuevo">+ Nuevo producto</a>
+      <a class="btn btn-primary btn-sm" href="/productos/nuevo" data-dialog-open="#quick-product-modal">+ Nuevo producto</a>
       {{end}}
       {{if .User.CanWriteReceipts}}
       <a class="btn btn-soft btn-sm" href="/importaciones/nuevo">Importar recibo</a>
@@ -60,4 +60,65 @@
     {{template "table" .}}
   </section>
 </div>
+
+{{if .CanWriteInventory}}
+<dialog class="modal modal-lg" id="quick-product-modal" data-dialog aria-labelledby="quick-product-title">
+  <form method="post" action="/productos" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="quick-product-title">Registrar producto</h2>
+        <p>Alta rápida con los datos esenciales. Después puedes completar lotes, compatibilidad y notas.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      <div class="field-row">
+        <label class="field">
+          <span>Nombre / descripción <b class="req">*</b></span>
+          <input type="text" name="name" required placeholder="Ej. Pinza de disección">
+        </label>
+        <label class="field">
+          <span>SKU (vacío = automático)</span>
+          <input type="text" name="sku" class="mono" placeholder="EP-PM-1000">
+        </label>
+      </div>
+      <label class="field">
+        <span>Categoría <b class="req">*</b></span>
+        <select name="category_id" required>
+          <option value="">— Seleccionar —</option>
+          {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <div class="field-row three">
+        <label class="field">
+          <span>Cantidad inicial</span>
+          <input type="number" name="stock" min="0" value="0">
+        </label>
+        <label class="field">
+          <span>Stock mínimo</span>
+          <input type="number" name="min_stock" min="0" value="1">
+        </label>
+        <label class="field">
+          <span>Precio venta USD</span>
+          <input type="text" name="price" inputmode="decimal" placeholder="Vacío = no venta">
+        </label>
+      </div>
+      <label class="field">
+        <span>IVA</span>
+        <select name="tax_kind">
+          <option value="gravado">Gravado 16%</option>
+          <option value="exento">Exento</option>
+          <option value="exonerado">Exonerado</option>
+        </select>
+      </label>
+      <p class="hint">Si el servidor detecta un dato inválido, se abrirá la ficha completa con lo que escribiste para corregirlo.</p>
+    </div>
+    <footer class="modal-actions">
+      <a class="btn btn-ghost" href="/productos/nuevo">Abrir ficha completa</a>
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Guardar producto</button>
+    </footer>
+  </form>
+</dialog>
+{{end}}
 {{end}}

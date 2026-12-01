@@ -57,6 +57,41 @@ func TestDashboardHidesWriteActionsForDoctor(t *testing.T) {
 	}
 }
 
+func TestInventoryFlowsUseProgressiveDialogs(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := context.Background()
+	cat, err := ts.svc.CreateCategory(ctx, "Categoría con modal", "")
+	if err != nil {
+		t.Fatalf("categoría: %v", err)
+	}
+	product, err := ts.svc.CreateProduct(ctx, service.CreateProductInput{
+		Name: "Producto con modal", CategoryID: cat.ID, Stock: 3,
+	})
+	if err != nil {
+		t.Fatalf("producto: %v", err)
+	}
+
+	checks := []struct {
+		path   string
+		marker string
+	}{
+		{"/", `id="quick-product-modal"`},
+		{"/", `data-dialog-open="#quick-product-modal"`},
+		{"/productos/" + product.ID, `id="stock-modal"`},
+		{"/productos/" + product.ID, `data-inline-fallback`},
+		{"/categorias", `id="transfer-modal"`},
+	}
+	for _, check := range checks {
+		body := ts.get(t, check.path).Body.String()
+		if !strings.Contains(body, check.marker) {
+			t.Fatalf("%s no contiene %q", check.path, check.marker)
+		}
+	}
+	if body := ts.get(t, "/").Body.String(); !strings.Contains(body, `id="confirm-modal"`) {
+		t.Fatal("el modal de confirmación no se renderiza en el layout")
+	}
+}
+
 func TestProductFormKeepsAdvancedFieldsCollapsed(t *testing.T) {
 	ts := newTestServer(t)
 	body := ts.get(t, "/productos/nuevo").Body.String()

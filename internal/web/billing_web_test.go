@@ -116,6 +116,68 @@ func TestBillingFlowCreateIssueAndBook(t *testing.T) {
 	}
 }
 
+func TestDocumentWizardRendersAndPreservesLinesOnError(t *testing.T) {
+	ts := newServerWithRole(t, domain.RoleFacturacion)
+	form := ts.get(t, "/documentos/nuevo").Body.String()
+	for _, marker := range []string{`data-wizard`, `data-step="1"`, `data-step="2"`, `data-line-list`, `id="line-modal"`, "Agregar producto", "Paso 1 de 4"} {
+		if !strings.Contains(form, marker) {
+			t.Fatalf("el wizard no contiene %q", marker)
+		}
+	}
+
+	values := url.Values{}
+	values.Set("doc_type", "factura")
+	values.Add("item_kind", "product")
+	values.Add("product_id", "")
+	values.Add("description", "Línea conservada")
+	values.Add("qty", "1")
+	values.Add("price", "25.00")
+	values.Add("discount", "")
+	rec := postForm(ts, "/documentos", values)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("documento inválido => %d, esperado 422", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Línea conservada") {
+		t.Fatal("el error no conservó la descripción de la línea")
+	}
+	if !strings.Contains(body, `data-start-step="2"`) {
+		t.Fatal("el error debía reabrir el wizard en el paso de artículos")
+	}
+}
+
+func TestDocumentBackorderRequiresETABeforeSaving(t *testing.T) {
+	ts := newServerWithRole(t, domain.RoleFacturacion)
+	ctx := context.Background()
+	cat, err := ts.svc.EnsureGeneralCategory(ctx)
+	if err != nil {
+		t.Fatalf("categoría: %v", err)
+	}
+	price := int64(10000)
+	product, err := ts.svc.CreateProduct(ctx, service.CreateProductInput{
+		Name: "Producto bajo pedido", CategoryID: cat, PriceUSDCents: &price, Stock: 0,
+	})
+	if err != nil {
+		t.Fatalf("producto: %v", err)
+	}
+
+	values := url.Values{}
+	values.Set("doc_type", "factura")
+	values.Add("item_kind", "product")
+	values.Add("product_id", product.ID)
+	values.Add("description", "")
+	values.Add("qty", "1")
+	values.Add("price", "100.00")
+	values.Add("fulfillment", "backorder")
+	rec := postForm(ts, "/documentos", values)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("bajo pedido sin fecha => %d, esperado 422", rec.Code)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, "fecha estimada de entrega") {
+		t.Fatal("falta el aviso de fecha obligatoria para bajo pedido")
+	}
+}
+
 func TestBillingServiceLineAndProductValidation(t *testing.T) {
 	ts := newServerWithRole(t, domain.RoleFacturacion)
 	ctx := context.Background()

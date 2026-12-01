@@ -39,43 +39,64 @@
       </section>
 
       <section class="card">
-        <h2 class="card-title">Movimiento de stock</h2>
-        {{if .CanWriteInventory}}
-        <form method="post" action="/productos/{{.Product.ID}}/stock" class="movement-form">
-          <label class="field">
-            <span>Tipo</span>
-            <select name="type">
-              <option value="entrada">Entrada</option>
-              <option value="salida">Salida</option>
-              <option value="descarte">Descarte</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Cantidad</span>
-            <input type="number" name="quantity" min="1" value="1" required>
-          </label>
-          <label class="field grow">
-            <span>Motivo</span>
-            <input type="text" name="reason" placeholder="Ej. consumo en cirugía">
-          </label>
-          <label class="field grow">
-            <span>Referencia</span>
-            <input type="text" name="reference" placeholder="Ej. QX-2026-0142">
-          </label>
-          <label class="field">
-            <span>Lote</span>
-            <select name="lot_id">
-              <option value="">Automático (FEFO)</option>
-              {{range .Lots}}<option value="{{.ID}}">{{.LotCode}} ({{.QtyRemaining}} u.)</option>{{end}}
-            </select>
-          </label>
-          <button class="btn btn-primary" type="submit">Registrar</button>
-        </form>
-        <p class="hint">No se permite stock negativo; los productos con lote usan FEFO.</p>
-        {{else}}
-        <p class="hint">Tu rol solo puede consultar el inventario.</p>
-        {{end}}
+        <div class="card-head">
+          <h2 class="card-title">Movimiento de stock</h2>
+          {{if .CanWriteInventory}}<button class="btn btn-soft btn-sm js-only" type="button" data-dialog-open="#stock-modal">Ajustar stock</button>{{end}}
+        </div>
+        <p class="muted small">Stock actual: <strong class="mono">{{.Product.Stock}} u.</strong> · {{stockWord .Product}}</p>
+        <p class="hint">No se permite stock negativo; los productos con lote usan FEFO. El ajuste queda registrado en la auditoría.</p>
+        {{if not .CanWriteInventory}}<p class="hint">Tu rol solo puede consultar el inventario.</p>{{end}}
       </section>
+
+      {{if .CanWriteInventory}}
+      <dialog class="modal modal-md" id="stock-modal" data-dialog data-inline-fallback open aria-labelledby="stock-modal-title">
+        <form method="post" action="/productos/{{.Product.ID}}/stock" class="modal-form">
+          <header class="modal-head">
+            <div>
+              <h2 id="stock-modal-title">Movimiento de stock</h2>
+              <p>{{.Product.SKU}} · {{.Product.Name}}. Stock actual: {{.Product.Stock}} u.</p>
+            </div>
+            <button type="button" class="icon-btn js-only" data-dialog-close aria-label="Cerrar">×</button>
+          </header>
+          <div class="modal-body">
+            <div class="field-row">
+              <label class="field">
+                <span>Tipo</span>
+                <select name="type">
+                  <option value="entrada">Entrada</option>
+                  <option value="salida">Salida</option>
+                  <option value="descarte">Descarte</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Cantidad</span>
+                <input type="number" name="quantity" min="1" step="1" value="1" required>
+              </label>
+            </div>
+            <label class="field">
+              <span>Motivo</span>
+              <input type="text" name="reason" placeholder="Ej. consumo en cirugía">
+            </label>
+            <label class="field">
+              <span>Referencia</span>
+              <input type="text" name="reference" placeholder="Ej. QX-2026-0142">
+            </label>
+            <label class="field">
+              <span>Lote</span>
+              <select name="lot_id">
+                <option value="">Automático (FEFO)</option>
+                {{range .Lots}}<option value="{{.ID}}">{{.LotCode}} ({{.QtyRemaining}} u.)</option>{{end}}
+              </select>
+            </label>
+            <p class="hint">No se permite stock negativo; los productos con lote usan FEFO.</p>
+          </div>
+          <footer class="modal-actions">
+            <button class="btn btn-soft js-only" type="button" data-dialog-close>Cancelar</button>
+            <button class="btn btn-primary" type="submit">Registrar movimiento</button>
+          </footer>
+        </form>
+      </dialog>
+      {{end}}
 
       <details class="card collapse">
         <summary>Lotes y vencimientos ({{len .Lots}})</summary>
@@ -140,7 +161,7 @@
               {{if .IsPrimary}}<figcaption class="tag">principal</figcaption>{{end}}
               {{if $.CanWriteInventory}}
               <form method="post" action="/productos/{{$.Product.ID}}/imagenes/{{.ID}}/eliminar"
-                    data-confirm="¿Eliminar esta imagen?">
+                    data-confirm="¿Eliminar esta imagen?" data-confirm-label="Eliminar imagen">
                 <button class="chip-x" type="submit" aria-label="Eliminar imagen">×</button>
               </form>
               {{end}}
@@ -241,7 +262,7 @@
       <details class="card collapse danger-zone">
         <summary>Baja del inventario</summary>
         <div class="collapse-body">
-          <form method="post" action="/productos/{{.Product.ID}}/eliminar" data-confirm="¿Dar de baja {{.Product.SKU}}?">
+          <form method="post" action="/productos/{{.Product.ID}}/eliminar" data-confirm="¿Dar de baja {{.Product.SKU}}?" data-confirm-label="Dar de baja">
             <button class="btn btn-danger btn-sm" type="submit">Dar de baja</button>
           </form>
         </div>

@@ -120,13 +120,129 @@ func (s *Server) documentsPage(w http.ResponseWriter, r *http.Request) {
 	}, http.StatusOK)
 }
 
+type documentFormValues struct {
+	DocType       string
+	CustomerID    string
+	Notes         string
+	IncludeTax    bool
+	OperationDate string
+	BackorderETA  string
+}
+
+type documentLineRow struct {
+	ProductID   string
+	Description string
+	Quantity    string
+	Price       string
+	Discount    string
+	ItemKind    string
+	TaxKind     string
+	Fulfillment string
+}
+
 type documentNewPageData struct {
 	baseData
-	Customers   []domain.Customer
-	Products    []domain.Product
-	Errors      service.FieldErrors
-	Error       string
-	DefaultRows int
+	Customers []domain.Customer
+	Products  []domain.Product
+	Error     string
+	Step      int
+	Form      documentFormValues
+	Rows      []documentLineRow
+}
+
+const documentDefaultRows = 8
+
+func emptyDocumentRows(count int) []documentLineRow {
+	rows := make([]documentLineRow, count)
+	for i := range rows {
+		rows[i] = documentLineRow{
+			Quantity:    "1",
+			ItemKind:    domain.ItemProduct,
+			TaxKind:     domain.TaxGravado,
+			Fulfillment: domain.FulfillmentStock,
+		}
+	}
+	return rows
+}
+
+func documentFormFromRequest(r *http.Request) documentFormValues {
+	return documentFormValues{
+		DocType:       formString(r, "doc_type"),
+		CustomerID:    formString(r, "customer_id"),
+		Notes:         formString(r, "notes"),
+		IncludeTax:    formBool(r, "include_tax"),
+		OperationDate: formString(r, "operation_date"),
+		BackorderETA:  formString(r, "backorder_eta"),
+	}
+}
+
+func documentRowsFromRequest(r *http.Request) []documentLineRow {
+	products := r.Form["product_id"]
+	descriptions := r.Form["description"]
+	quantities := r.Form["qty"]
+	prices := r.Form["price"]
+	discounts := r.Form["discount"]
+	kinds := r.Form["item_kind"]
+	taxKinds := r.Form["tax_kind"]
+	fulfillments := r.Form["fulfillment"]
+
+	max := len(products)
+	for _, values := range [][]string{descriptions, quantities, prices, discounts, kinds, taxKinds, fulfillments} {
+		if len(values) > max {
+			max = len(values)
+		}
+	}
+
+	rows := make([]documentLineRow, 0, max)
+	for i := 0; i < max; i++ {
+		kind := strings.TrimSpace(at(kinds, i))
+		if kind == "" {
+			kind = domain.ItemProduct
+		}
+		tax := strings.TrimSpace(at(taxKinds, i))
+		if tax == "" {
+			tax = domain.TaxGravado
+		}
+		fulfillment := strings.TrimSpace(at(fulfillments, i))
+		if fulfillment == "" {
+			fulfillment = domain.FulfillmentStock
+		}
+		qty := at(quantities, i)
+		if strings.TrimSpace(qty) == "" {
+			qty = "1"
+		}
+		rows = append(rows, documentLineRow{
+			ProductID:   strings.TrimSpace(at(products, i)),
+			Description: at(descriptions, i),
+			Quantity:    qty,
+			Price:       at(prices, i),
+			Discount:    at(discounts, i),
+			ItemKind:    kind,
+			TaxKind:     tax,
+			Fulfillment: fulfillment,
+		})
+	}
+	if len(rows) < documentDefaultRows {
+		rows = append(rows, emptyDocumentRows(documentDefaultRows-len(rows))...)
+	}
+	return rows
+}
+
+func documentErrorStep(message string) int {
+	lower := strings.ToLower(message)
+	switch {
+	case strings.Contains(lower, "fecha"):
+		return 3
+	case strings.Contains(lower, "línea"), strings.Contains(lower, "linea"),
+		strings.Contains(lower, "cantidad"), strings.Contains(lower, "precio"),
+		strings.Contains(lower, "descuento"), strings.Contains(lower, "producto"),
+		strings.Contains(lower, "servicio"), strings.Contains(lower, "descripción"),
+		strings.Contains(lower, "descripcion"), strings.Contains(lower, "total"):
+		return 2
+	case strings.Contains(lower, "cliente"), strings.Contains(lower, "tipo de documento"):
+		return 1
+	}
+	return 1
 }
 
 func (s *Server) documentNewPage(w http.ResponseWriter, r *http.Request) {
@@ -141,10 +257,12 @@ func (s *Server) documentNewPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, r, "document_new.html", documentNewPageData{
-		baseData:    s.base(r.Context(), r, "Nueva cotización / factura", "documents"),
-		Customers:   customers,
-		Products:    products,
-		DefaultRows: 8,
+		baseData:  s.base(r.Context(), r, "Nueva cotización / factura", "documents"),
+		Customers: customers,
+		Products:  products,
+		Step:      1,
+		Form:      documentFormValues{DocType: domain.DocPresupuesto},
+		Rows:      emptyDocumentRows(documentDefaultRows),
 	}, http.StatusOK)
 }
 
@@ -155,12 +273,12 @@ func (s *Server) documentCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	operationDate, err := parseDate(formString(r, "operation_date"))
 	if err != nil {
-		s.renderDocumentError(w, r, "La fecha de operación no es válida.")
+		s.renderDocumentError(w, r, "La fecha de operación no es válida.", 3)
 		return
 	}
 	backorderETA, err := parseDate(formString(r, "backorder_eta"))
 	if err != nil {
-		s.renderDocumentError(w, r, "La fecha estimada de entrega no es válida.")
+		s.renderDocumentError(w, r, "La fecha estimada de entrega no es válida.", 3)
 		return
 	}
 
@@ -174,7 +292,13 @@ func (s *Server) documentCreate(w http.ResponseWriter, r *http.Request) {
 	fulfillments := r.Form["fulfillment"]
 
 	var lines []service.DocumentLineInput
+	hasBackorder := false
 	max := len(products)
+	for _, values := range [][]string{descriptions, quantities, prices, discounts, kinds, taxKinds, fulfillments} {
+		if len(values) > max {
+			max = len(values)
+		}
+	}
 	for i := 0; i < max; i++ {
 		productID := strings.TrimSpace(at(products, i))
 		description := at(descriptions, i)
@@ -190,11 +314,11 @@ func (s *Server) documentCreate(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if itemKind == domain.ItemProduct && productID == "" {
-			s.renderDocumentError(w, r, "La línea "+strconv.Itoa(i+1)+" está marcada como producto pero no tiene un producto seleccionado. Elige uno o cámbiala a servicio.")
+			s.renderDocumentError(w, r, "La línea "+strconv.Itoa(i+1)+" está marcada como producto pero no tiene un producto seleccionado. Elige uno o cámbiala a servicio.", 2)
 			return
 		}
 		if itemKind != domain.ItemProduct && productID != "" {
-			s.renderDocumentError(w, r, "La línea "+strconv.Itoa(i+1)+" es un servicio y no debe llevar producto.")
+			s.renderDocumentError(w, r, "La línea "+strconv.Itoa(i+1)+" es un servicio y no debe llevar producto.", 2)
 			return
 		}
 		qty, _ := strconv.Atoi(strings.TrimSpace(at(quantities, i)))
@@ -203,19 +327,30 @@ func (s *Server) documentCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		price, err := parseMoneyToCents(at(prices, i))
 		if err != nil {
-			s.renderDocumentError(w, r, "Precio inválido en la línea "+strconv.Itoa(i+1)+".")
+			s.renderDocumentError(w, r, "Precio inválido en la línea "+strconv.Itoa(i+1)+".", 2)
 			return
 		}
 		discount, err := parseMoneyToCents(at(discounts, i))
 		if err != nil {
-			s.renderDocumentError(w, r, "Descuento inválido en la línea "+strconv.Itoa(i+1)+".")
+			s.renderDocumentError(w, r, "Descuento inválido en la línea "+strconv.Itoa(i+1)+".", 2)
 			return
+		}
+		fulfillment := strings.TrimSpace(at(fulfillments, i))
+		if fulfillment == "" {
+			fulfillment = domain.FulfillmentStock
+		}
+		if fulfillment == domain.FulfillmentBackorder && itemKind == domain.ItemProduct {
+			hasBackorder = true
 		}
 		lines = append(lines, service.DocumentLineInput{
 			ProductID: productID, Description: description, Quantity: qty,
 			UnitPrice: price, Discount: discount,
-			ItemKind: itemKind, TaxKind: at(taxKinds, i), Fulfillment: at(fulfillments, i),
+			ItemKind: itemKind, TaxKind: at(taxKinds, i), Fulfillment: fulfillment,
 		})
+	}
+	if hasBackorder && backorderETA == nil {
+		s.renderDocumentError(w, r, "Indica la fecha estimada de entrega para las líneas bajo pedido.", 3)
+		return
 	}
 
 	doc, err := s.svc.CreateDocument(r.Context(), service.DocumentInput{
@@ -228,7 +363,8 @@ func (s *Server) documentCreate(w http.ResponseWriter, r *http.Request) {
 		Lines:            lines,
 	})
 	if err != nil {
-		s.renderDocumentError(w, r, fieldErrorText(err))
+		message := fieldErrorText(err)
+		s.renderDocumentError(w, r, message, documentErrorStep(message))
 		return
 	}
 	issues, _ := s.svc.DocumentStockIssues(r.Context(), doc)
@@ -240,15 +376,24 @@ func (s *Server) documentCreate(w http.ResponseWriter, r *http.Request) {
 	s.redirectWith(w, r, "/documentos/"+doc.ID, "Documento "+doc.InternalNumber+" creado.", "ok")
 }
 
-func (s *Server) renderDocumentError(w http.ResponseWriter, r *http.Request, message string) {
+func (s *Server) renderDocumentError(w http.ResponseWriter, r *http.Request, message string, step int) {
 	customers, _ := s.svc.Customers(r.Context(), false)
 	products, _ := s.svc.Store().ListProducts(r.Context(), store.ProductFilter{Limit: 500})
+	form := documentFormFromRequest(r)
+	if form.DocType == "" {
+		form.DocType = domain.DocPresupuesto
+	}
+	if step < 1 || step > 4 {
+		step = 1
+	}
 	s.render(w, r, "document_new.html", documentNewPageData{
-		baseData:    s.base(r.Context(), r, "Nueva cotización / factura", "documents"),
-		Customers:   customers,
-		Products:    products,
-		Error:       message,
-		DefaultRows: 8,
+		baseData:  s.base(r.Context(), r, "Nueva cotización / factura", "documents"),
+		Customers: customers,
+		Products:  products,
+		Error:     message,
+		Step:      step,
+		Form:      form,
+		Rows:      documentRowsFromRequest(r),
 	}, http.StatusUnprocessableEntity)
 }
 

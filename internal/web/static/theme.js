@@ -3,6 +3,7 @@
 (function () {
   "use strict";
   try {
+    document.documentElement.classList.add("js");
     if (localStorage.getItem("surgistock_theme") === "dark") {
       document.documentElement.classList.add("dark");
     }

@@ -1,109 +1,285 @@
 {{define "content"}}
+{{$form := .Form}}
 <div class="page page-tight">
-  <div class="page-head tight">
+  <div class="page-head tight no-print">
     <div>
+      <a class="link back" href="/documentos">← Documentos</a>
       <h1>Nueva cotización / factura</h1>
+      <p class="muted small">Te guiamos paso a paso. Puedes volver atrás sin perder lo escrito.</p>
     </div>
   </div>
 
   {{if .Error}}<div class="flash flash-err" role="alert">{{.Error}}</div>{{end}}
 
-  <form method="post" action="/documentos" class="stack">
-    <section class="card card-tight">
-      <div class="dense-grid">
-        <label class="field span-3"><span>Tipo</span>
-          <select name="doc_type" required>
-            <option value="presupuesto">Cotización · no descuenta stock</option>
-            <option value="factura">Factura interna · descuenta stock</option>
-            <option value="nota_entrega">Nota de entrega · descuenta stock</option>
-          </select>
-        </label>
-        <label class="field span-6"><span>Cliente / solicitante</span>
-          <select name="customer_id">
-            <option value="">Consumidor final</option>
-            {{range .Customers}}<option value="{{.ID}}">{{.Name}}{{if .TaxID}} · {{.TaxID}}{{end}}</option>{{end}}
-          </select>
-        </label>
-        <label class="field span-3"><span>Precios</span>
-          <label class="check-inline"><input type="checkbox" name="include_tax"> Incluyen IVA</label>
-        </label>
-        <label class="field span-3"><span>Fecha de operación (opcional)</span>
-          <input type="date" name="operation_date"></label>
-        <label class="field span-3"><span>Entrega estimada de bajo pedido</span>
-          <input type="date" name="backorder_eta"></label>
-        <label class="field span-6"><span>Notas</span>
-          <input name="notes" placeholder="Procedimiento, orden de compra, observaciones…"></label>
-      </div>
-      <p class="hint">La cotización no toca inventario. La factura y la nota de entrega descuentan stock al emitir. Si falta un producto, márcalo «Bajo pedido» o guarda el documento como borrador para reintentar cuando llegue.</p>
-    </section>
+  <div class="wizard" data-wizard data-start-step="{{.Step}}">
+    <nav class="wizard-progress js-block" aria-label="Pasos del documento">
+      <ol>
+        <li><button type="button" class="wizard-tab" data-goto="1"><span class="wizard-number">1</span><span>Documento</span></button></li>
+        <li><button type="button" class="wizard-tab" data-goto="2"><span class="wizard-number">2</span><span>Artículos</span></button></li>
+        <li><button type="button" class="wizard-tab" data-goto="3"><span class="wizard-number">3</span><span>Precios y entrega</span></button></li>
+        <li><button type="button" class="wizard-tab" data-goto="4"><span class="wizard-number">4</span><span>Revisión</span></button></li>
+      </ol>
+      <p class="wizard-status" data-wizard-status aria-live="polite">Paso {{.Step}} de 4</p>
+    </nav>
 
-    <section class="card card-tight">
-      <div class="card-head">
-        <h2 class="card-title">Líneas</h2>
-        <button class="btn btn-soft btn-sm" type="button" data-add-line>+ Añadir línea</button>
-      </div>
-      <div class="table-scroll">
-        <table class="table compact doc-lines" data-doc-lines>
-          <thead>
-            <tr>
-              <th style="width:110px">Tipo</th>
-              <th style="width:110px">Código</th>
-              <th style="width:26%">Producto</th>
-              <th>Descripción</th>
-              <th style="width:64px">Cant.</th>
-              <th style="width:92px">Precio</th>
-              <th style="width:92px">Desc.</th>
-              <th style="width:100px">IVA</th>
-              <th style="width:110px">Entrega</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{range $i := seq .DefaultRows}}
-            <tr>
-              <td>
-                <select name="item_kind" class="line-kind">
-                  <option value="product">Producto</option>
-                  <option value="service">Servicio</option>
-                  <option value="other">Otro</option>
-                </select>
-              </td>
-              <td class="mono small line-sku" aria-live="polite">—</td>
-              <td>
-                <select name="product_id">
-                  <option value="">— Seleccionar producto —</option>
-                  {{range $.Products}}<option value="{{.ID}}" data-sku="{{.SKU}}" data-price="{{if .PriceUSDCents}}{{moneyPtr .PriceUSDCents}}{{end}}" data-desc="{{.Name}}" data-stock="{{.Stock}}">{{.SKU}} · {{.Name}} · {{if gt .Stock 0}}{{.Stock}} disp.{{else}}sin stock{{end}}</option>{{end}}
-                </select>
-                <span class="line-stock"></span>
-              </td>
-              <td><input name="description" placeholder="Descripción o servicio"></td>
-              <td><input type="number" name="qty" value="1" min="1"></td>
-              <td><input name="price" inputmode="decimal" placeholder="0.00"></td>
-              <td><input name="discount" inputmode="decimal" placeholder="0.00"></td>
-              <td>
-                <select name="tax_kind" title="Solo aplica a servicios; los productos usan su IVA de la ficha">
-                  <option value="gravado">Gravado</option>
-                  <option value="exento">Exento</option>
-                  <option value="exonerado">Exonerado</option>
-                </select>
-              </td>
-              <td>
-                <select name="fulfillment" title="Bajo pedido: se factura ahora y se entrega cuando llegue">
-                  <option value="stock">Stock</option>
-                  <option value="backorder">Bajo pedido</option>
-                </select>
-              </td>
-            </tr>
-            {{end}}
-          </tbody>
-        </table>
-      </div>
-      <p class="hint">Las filas vacías se ignoran. Una línea de producto exige producto; para mano de obra o servicios cambia el tipo a «Servicio» y deja el producto vacío. El IVA de una línea de producto sale de su ficha.</p>
-    </section>
+    <form method="post" action="/documentos" class="stack" data-wizard-form>
+      <section class="wizard-step {{if eq .Step 1}}is-active{{end}}" data-step="1" aria-labelledby="step-1-title">
+        <div class="card card-tight">
+          <div class="step-head">
+            <span class="step-badge">1</span>
+            <div>
+              <h2 id="step-1-title">¿Qué documento necesitas?</h2>
+              <p class="muted small">Elige el tipo y a quién se lo vas a emitir.</p>
+            </div>
+          </div>
 
-    <div class="form-actions">
-      <a class="btn btn-soft" href="/documentos">Cancelar</a>
-      <button class="btn btn-primary" type="submit">Guardar documento</button>
-    </div>
-  </form>
+          <div class="choice-grid">
+            <label class="choice">
+              <input type="radio" name="doc_type" value="presupuesto" {{if or (eq $form.DocType "") (eq $form.DocType "presupuesto")}}checked{{end}}>
+              <span><strong>Cotización</strong><small>Presenta precios. No descuenta stock.</small></span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="doc_type" value="factura" {{if eq $form.DocType "factura"}}checked{{end}}>
+              <span><strong>Factura interna</strong><small>Descuenta stock al emitir. Documento no fiscal.</small></span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="doc_type" value="nota_entrega" {{if eq $form.DocType "nota_entrega"}}checked{{end}}>
+              <span><strong>Nota de entrega</strong><small>Documenta la salida y descuenta stock.</small></span>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Cliente / solicitante</span>
+            <select name="customer_id">
+              <option value="">Consumidor final</option>
+              {{range .Customers}}<option value="{{.ID}}" {{if eq .ID $form.CustomerID}}selected{{end}}>{{.Name}}{{if .TaxID}} · {{.TaxID}}{{end}}</option>{{end}}
+            </select>
+          </label>
+        </div>
+        <div class="step-error" data-step-error role="alert"></div>
+        <div class="wizard-actions js-block">
+          <span></span>
+          <button class="btn btn-primary" type="button" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <section class="wizard-step {{if eq .Step 2}}is-active{{end}}" data-step="2" aria-labelledby="step-2-title">
+        <div class="card card-tight">
+          <div class="card-head">
+            <div class="step-head">
+              <span class="step-badge">2</span>
+              <div>
+                <h2 id="step-2-title">Artículos del documento</h2>
+                <p class="muted small">Agrega productos del catálogo o servicios como mano de obra médica.</p>
+              </div>
+            </div>
+            <div class="page-actions js-only">
+              <button class="btn btn-soft btn-sm" type="button" data-add-service>+ Servicio u otro</button>
+              <button class="btn btn-primary btn-sm" type="button" data-add-product>+ Agregar producto</button>
+            </div>
+          </div>
+
+          <div class="line-list" data-line-list></div>
+          <div class="line-empty js-block" data-line-empty>
+            <strong>Aún no hay artículos.</strong>
+            <p class="muted small">Agrega un producto del catálogo o una línea de servicio. También puedes añadir ítems fuera del catálogo como mano de obra médica.</p>
+          </div>
+
+          <p class="hint no-js-only">Las filas vacías se ignoran. Una línea de producto exige producto; para mano de obra o servicios cambia el tipo a «Servicio» y deja el producto vacío. El IVA de una línea de producto sale de su ficha.</p>
+
+          <div class="table-scroll no-js-only">
+            <table class="table compact doc-lines" data-doc-lines>
+              <thead>
+                <tr>
+                  <th style="width:110px">Tipo</th>
+                  <th style="width:110px">Código</th>
+                  <th style="width:26%">Producto</th>
+                  <th>Descripción</th>
+                  <th style="width:64px">Cant.</th>
+                  <th style="width:92px">Precio</th>
+                  <th style="width:92px">Desc.</th>
+                  <th style="width:100px">IVA</th>
+                  <th style="width:110px">Entrega</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{range $row := .Rows}}
+                <tr data-line-row>
+                  <td>
+                    <select name="item_kind" class="line-kind">
+                      <option value="product" {{if eq $row.ItemKind "product"}}selected{{end}}>Producto</option>
+                      <option value="service" {{if eq $row.ItemKind "service"}}selected{{end}}>Servicio</option>
+                      <option value="other" {{if eq $row.ItemKind "other"}}selected{{end}}>Otro</option>
+                    </select>
+                  </td>
+                  <td class="mono small line-sku">—</td>
+                  <td>
+                    <select name="product_id">
+                      <option value="">— Seleccionar producto —</option>
+                      {{range $.Products}}<option value="{{.ID}}" data-sku="{{.SKU}}" data-price="{{if .PriceUSDCents}}{{moneyPtr .PriceUSDCents}}{{end}}" data-desc="{{.Name}}" data-stock="{{.Stock}}" {{if eq .ID $row.ProductID}}selected{{end}}>{{.SKU}} · {{.Name}} · {{if gt .Stock 0}}{{.Stock}} disp.{{else}}sin stock{{end}}</option>{{end}}
+                    </select>
+                    <span class="line-stock"></span>
+                  </td>
+                  <td><input name="description" value="{{$row.Description}}" placeholder="Descripción o servicio"></td>
+                  <td><input type="number" name="qty" value="{{$row.Quantity}}" min="1" step="1"></td>
+                  <td><input name="price" value="{{$row.Price}}" inputmode="decimal" placeholder="0.00"></td>
+                  <td><input name="discount" value="{{$row.Discount}}" inputmode="decimal" placeholder="0.00"></td>
+                  <td>
+                    <select name="tax_kind" title="Solo aplica a servicios; los productos usan su IVA de la ficha">
+                      <option value="gravado" {{if eq $row.TaxKind "gravado"}}selected{{end}}>Gravado</option>
+                      <option value="exento" {{if eq $row.TaxKind "exento"}}selected{{end}}>Exento</option>
+                      <option value="exonerado" {{if eq $row.TaxKind "exonerado"}}selected{{end}}>Exonerado</option>
+                    </select>
+                  </td>
+                  <td>
+                    <select name="fulfillment" title="Bajo pedido: se factura ahora y se entrega cuando llegue">
+                      <option value="stock" {{if eq $row.Fulfillment "stock"}}selected{{end}}>Stock</option>
+                      <option value="backorder" {{if eq $row.Fulfillment "backorder"}}selected{{end}}>Bajo pedido</option>
+                    </select>
+                  </td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="step-error" data-step-error role="alert"></div>
+        <div class="wizard-actions js-block">
+          <button class="btn btn-soft" type="button" data-prev>← Anterior</button>
+          <button class="btn btn-primary" type="button" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <section class="wizard-step {{if eq .Step 3}}is-active{{end}}" data-step="3" aria-labelledby="step-3-title">
+        <div class="card card-tight">
+          <div class="step-head">
+            <span class="step-badge">3</span>
+            <div>
+              <h2 id="step-3-title">Precios y entrega</h2>
+              <p class="muted small">Completa las fechas y las observaciones del documento.</p>
+            </div>
+          </div>
+
+          <div class="dense-grid">
+            <div class="field span-6">
+              <span>Precios</span>
+              <label class="check-inline"><input type="checkbox" name="include_tax" {{if $form.IncludeTax}}checked{{end}}> Los precios que ingreso incluyen IVA</label>
+            </div>
+            <label class="field span-3"><span>Fecha de operación (opcional)</span>
+              <input type="date" name="operation_date" value="{{$form.OperationDate}}"></label>
+            <label class="field span-3" data-backorder-eta-field><span>Entrega estimada de bajo pedido</span>
+              <input type="date" name="backorder_eta" value="{{$form.BackorderETA}}" data-backorder-eta></label>
+            <label class="field span-6"><span>Notas</span>
+              <input name="notes" value="{{$form.Notes}}" placeholder="Procedimiento, orden de compra, observaciones…"></label>
+          </div>
+          <p class="hint" data-backorder-note hidden>Hay artículos bajo pedido. Indica la fecha estimada de entrega para poder guardar el documento.</p>
+        </div>
+        <div class="step-error" data-step-error role="alert"></div>
+        <div class="wizard-actions js-block">
+          <button class="btn btn-soft" type="button" data-prev>← Anterior</button>
+          <button class="btn btn-primary" type="button" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <section class="wizard-step {{if eq .Step 4}}is-active{{end}}" data-step="4" aria-labelledby="step-4-title">
+        <div class="card card-tight">
+          <div class="step-head">
+            <span class="step-badge">4</span>
+            <div>
+              <h2 id="step-4-title">Revisión final</h2>
+              <p class="muted small">Comprueba el cliente, los artículos y las fechas antes de guardar.</p>
+            </div>
+          </div>
+          <div class="review-summary" data-review-summary></div>
+          <div class="review-lines" data-review-lines></div>
+          <div class="step-error" data-review-warning role="alert"></div>
+          <p class="hint">El documento se guarda como borrador. Podrás emitirlo desde su ficha y, si falta stock, quedará pendiente hasta reponerlo o marcarlo bajo pedido.</p>
+        </div>
+        <div class="wizard-actions">
+          <button class="btn btn-soft js-only" type="button" data-prev>← Anterior</button>
+          <span></span>
+          <div class="page-actions">
+            <a class="btn btn-soft" href="/documentos">Cancelar</a>
+            <button class="btn btn-primary" type="submit" data-submit>Guardar borrador</button>
+          </div>
+        </div>
+      </section>
+    </form>
+  </div>
 </div>
+
+<dialog class="modal modal-lg" id="line-modal" data-dialog aria-labelledby="line-modal-title">
+  <form class="modal-form" data-line-form novalidate>
+    <header class="modal-head">
+      <div>
+        <h2 id="line-modal-title" data-line-title>Agregar línea</h2>
+        <p>Completa los datos del artículo. Los campos con * son obligatorios.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      <div class="segmented" role="group" aria-label="Tipo de línea">
+        <label><input type="radio" name="line_kind" value="product" checked> Producto</label>
+        <label><input type="radio" name="line_kind" value="service"> Servicio</label>
+        <label><input type="radio" name="line_kind" value="other"> Otro</label>
+      </div>
+
+      <div class="stack" data-line-product-fields>
+        <label class="field"><span>Producto <b class="req">*</b></span>
+          <select data-line-product>
+            <option value="">— Seleccionar producto —</option>
+            {{range .Products}}<option value="{{.ID}}" data-sku="{{.SKU}}" data-price="{{if .PriceUSDCents}}{{moneyPtr .PriceUSDCents}}{{end}}" data-desc="{{.Name}}" data-stock="{{.Stock}}">{{.SKU}} · {{.Name}} · {{if gt .Stock 0}}{{.Stock}} disp.{{else}}sin stock{{end}}</option>{{end}}
+          </select>
+        </label>
+        <div class="line-product-meta">
+          <span class="sku" data-line-code>—</span>
+          <span class="muted small" data-line-stock></span>
+        </div>
+      </div>
+
+      <label class="field"><span>Descripción <b class="req">*</b></span>
+        <input data-line-description maxlength="300" placeholder="Producto o servicio">
+      </label>
+
+      <div class="field-row">
+        <label class="field"><span>Cantidad</span>
+          <input type="number" data-line-qty min="1" step="1" value="1">
+        </label>
+        <label class="field"><span>Precio USD</span>
+          <input data-line-price inputmode="decimal" placeholder="0.00">
+        </label>
+        <label class="field"><span>Descuento USD</span>
+          <input data-line-discount inputmode="decimal" placeholder="0.00">
+        </label>
+      </div>
+
+      <div class="field-row">
+        <label class="field" data-line-tax-field><span>IVA</span>
+          <select data-line-tax>
+            <option value="gravado">Gravado</option>
+            <option value="exento">Exento</option>
+            <option value="exonerado">Exonerado</option>
+          </select>
+        </label>
+        <label class="field" data-line-fulfillment-field><span>Entrega</span>
+          <select data-line-fulfillment>
+            <option value="stock">Stock</option>
+            <option value="backorder">Bajo pedido</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field" data-line-eta-field><span>Fecha estimada de entrega bajo pedido <b class="req">*</b></span>
+        <input type="date" data-line-eta>
+      </label>
+
+      <p class="hint" data-line-stock-hint role="status" aria-live="polite" hidden></p>
+      <div class="flash flash-err" data-line-error role="alert" hidden></div>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="button" data-line-save>Guardar línea</button>
+    </footer>
+  </form>
+</dialog>
 {{end}}
