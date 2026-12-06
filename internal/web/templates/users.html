@@ -3,6 +3,10 @@
   <div class="page-head tight">
     <div>
       <h1>Usuarios y roles</h1>
+      <p class="muted small">Cuentas del sistema y funciones permitidas para cada rol.</p>
+    </div>
+    <div class="page-actions">
+      <button class="btn btn-primary btn-sm" type="button" data-dialog-open="#user-create-modal">+ Nueva cuenta</button>
     </div>
   </div>
 
@@ -15,6 +19,10 @@
   {{end}}
 
   <section class="card card-tight table-card">
+    <div class="card-head padded">
+      <h2 class="card-title">Cuentas</h2>
+      <span class="muted small">{{len .Users}} usuario{{if ne (len .Users) 1}}s{{end}}</span>
+    </div>
     <div class="table-scroll">
       <table class="table compact">
         <thead>
@@ -51,15 +59,26 @@
       </table>
     </div>
   </section>
+</div>
 
-  <section class="card">
-    <h2 class="card-title">Nueva cuenta</h2>
-    <form method="post" action="/usuarios" class="field-row">
-      <label class="field"><span>Usuario</span><input name="username" required pattern="[a-z0-9][a-z0-9._-]{2,31}" placeholder="dr.perez"></label>
-      <label class="field"><span>Nombre visible</span><input name="display_name" required placeholder="Dr. Pérez"></label>
+<dialog class="modal modal-md" id="user-create-modal" data-dialog {{if .OpenModal}}data-dialog-autopen{{end}} aria-labelledby="user-create-title">
+  <form method="post" action="/usuarios" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="user-create-title">Nueva cuenta</h2>
+        <p>El rol se fija al crear la cuenta y define las funciones disponibles.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      {{if .Error}}<div class="flash flash-err" role="alert">{{.Error}}</div>{{end}}
+      <div class="field-row">
+        <label class="field"><span>Usuario <b class="req">*</b></span><input name="username" required pattern="[a-z0-9][a-z0-9._-]{2,31}" placeholder="dr.perez"></label>
+        <label class="field"><span>Nombre visible <b class="req">*</b></span><input name="display_name" required placeholder="Dr. Pérez"></label>
+      </div>
       <label class="field"><span>Correo</span><input type="email" name="email" placeholder="opcional"></label>
       <label class="field">
-        <span>Rol</span>
+        <span>Rol <b class="req">*</b></span>
         <select name="role" required>
           <option value="doctor">Doctor / Cirujano</option>
           <option value="almacen">Almacén / Instrumentista</option>
@@ -68,11 +87,12 @@
         </select>
       </label>
       <label class="field"><span>Contraseña</span><input type="password" name="password" autocomplete="new-password" placeholder="Vacío = generar"></label>
-      <div class="field align-end">
-        <button class="btn btn-primary" type="submit">Crear cuenta</button>
-      </div>
-    </form>
-    <p class="hint">Mínimo 10 caracteres si la defines manualmente. El rol se fija al crear la cuenta.</p>
-  </section>
-</div>
+      <p class="hint">Mínimo 10 caracteres si la defines manualmente. Si la dejas vacía se genera una clave temporal.</p>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Crear cuenta</button>
+    </footer>
+  </form>
+</dialog>
 {{end}}

@@ -57,6 +57,37 @@ func TestDashboardHidesWriteActionsForDoctor(t *testing.T) {
 	}
 }
 
+func TestMainFormsRenderInsideDialogs(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := context.Background()
+	cat, err := ts.svc.CreateCategory(ctx, "Categoría visual", "")
+	if err != nil {
+		t.Fatalf("categoría: %v", err)
+	}
+	product, err := ts.svc.CreateProduct(ctx, service.CreateProductInput{
+		Name: "Producto visual", CategoryID: cat.ID, Stock: 2,
+	})
+	if err != nil {
+		t.Fatalf("producto: %v", err)
+	}
+	checks := []struct {
+		path   string
+		marker string
+	}{
+		{"/clientes", `id="customer-modal"`},
+		{"/categorias", `id="category-create-modal"`},
+		{"/categorias", `id="category-rename-modal"`},
+		{"/usuarios", `id="user-create-modal"`},
+		{"/productos/" + product.ID, `id="product-edit-modal"`},
+	}
+	for _, check := range checks {
+		body := ts.get(t, check.path).Body.String()
+		if !strings.Contains(body, check.marker) {
+			t.Fatalf("%s no contiene %q", check.path, check.marker)
+		}
+	}
+}
+
 func TestInventoryFlowsUseProgressiveDialogs(t *testing.T) {
 	ts := newTestServer(t)
 	ctx := context.Background()

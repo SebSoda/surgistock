@@ -4,81 +4,98 @@
   <div class="page-head tight">
     <div>
       <h1>Clientes</h1>
+      <p class="muted small">Pacientes, clínicas y aseguradoras para cotizaciones y facturas.</p>
     </div>
     <div class="page-actions">
-      {{if .User.CanWriteBilling}}<a class="btn btn-soft btn-sm" href="/documentos/nuevo">Nueva cotización / factura</a>{{end}}
+      <a class="btn btn-soft btn-sm" href="/documentos/nuevo">Nueva cotización / factura</a>
+      {{if .User.CanWriteBilling}}
+      <button class="btn btn-primary btn-sm" type="button" data-dialog-open="#customer-modal">+ Nuevo cliente</button>
+      {{end}}
     </div>
   </div>
 
   {{if .Error}}<div class="flash flash-err" role="alert">{{.Error}}</div>{{end}}
 
-  <div class="split-compact">
-    <section class="card card-tight table-card">
-      <div class="table-scroll">
-        <table class="table compact">
-          <thead>
-            <tr><th>Cliente</th><th>Cédula / RIF</th><th>Contacto</th><th>Estado</th><th></th></tr>
-          </thead>
-          <tbody>
-            {{range .Customers}}
-            <tr>
-              <td><strong>{{.Name}}</strong><div class="small muted">{{customerKind .Kind}}</div></td>
-              <td class="mono small">{{if .TaxID}}{{.TaxID}}{{if not (rifOK .TaxID)}} <span class="warn-text" title="Dígito verificador dudoso">⚠</span>{{end}}{{else}}—{{end}}</td>
-              <td class="small">{{if .Phone}}{{.Phone}}{{end}}{{if .Email}}<div class="muted">{{.Email}}</div>{{end}}{{if and (not .Phone) (not .Email)}}—{{end}}</td>
-              <td>{{if .IsActive}}<span class="tag tag-ok">activo</span>{{else}}<span class="tag">inactivo</span>{{end}}</td>
-              <td class="cell-actions">{{if $.User.CanWriteBilling}}<a class="btn btn-ghost btn-sm" href="/clientes/{{.ID}}">Editar</a>{{end}}</td>
-            </tr>
-            {{else}}
-            <tr><td colspan="5" class="muted small">Aún no hay clientes registrados.</td></tr>
-            {{end}}
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    {{if .User.CanWriteBilling}}
-    <section class="card card-tight">
-      <h2 class="card-title">{{if .Editing}}Editar cliente{{else}}Nuevo cliente{{end}}</h2>
-      <form method="post" action="{{if .Editing}}/clientes/{{.Editing.ID}}{{else}}/clientes{{end}}" class="stack">
-        <label class="field"><span>Nombre o razón social</span>
-          <input name="name" value="{{$form.Name}}" required></label>
-        <div class="field-row">
-          <label class="field"><span>Tipo</span>
-            <select name="kind" required data-customer-kind>
-              <option value="paciente" {{if eq $form.Kind "paciente"}}selected{{end}}>Paciente</option>
-              <option value="clinica" {{if eq $form.Kind "clinica"}}selected{{end}}>Clínica</option>
-              <option value="aseguradora" {{if eq $form.Kind "aseguradora"}}selected{{end}}>Aseguradora</option>
-            </select>
-          </label>
-          <div class="field">
-            <span>Cédula o RIF</span>
-            <div class="tax-id-row">
-              <select name="tax_prefix" aria-label="Prefijo de cédula o RIF" data-tax-prefix>
-                <option value="V" {{if eq $form.TaxPrefix "V"}}selected{{end}}>V-</option>
-                <option value="E" {{if eq $form.TaxPrefix "E"}}selected{{end}}>E-</option>
-                <option value="J" {{if eq $form.TaxPrefix "J"}}selected{{end}}>J-</option>
-                {{if and $form.TaxPrefix (ne $form.TaxPrefix "V") (ne $form.TaxPrefix "E") (ne $form.TaxPrefix "J")}}
-                <option value="{{$form.TaxPrefix}}" selected>{{$form.TaxPrefix}}-</option>
-                {{end}}
-              </select>
-              <input name="tax_id_number" value="{{$form.TaxNumber}}" placeholder="30120382" inputmode="numeric" aria-label="Número de cédula o RIF">
-            </div>
-            <span class="muted small">Escribe solo el número: cédula de 6 a 8 dígitos o RIF de 9. Paciente usa V- por defecto; clínicas y aseguradoras usan J-. Puedes cambiarlo a V-, E- o J-.</span>
-          </div>
-        </div>
-        <div class="field-row">
-          <label class="field"><span>Teléfono</span><input name="phone" value="{{$form.Phone}}"></label>
-          <label class="field"><span>Correo</span><input type="email" name="email" value="{{$form.Email}}"></label>
-        </div>
-        <label class="field"><span>Dirección</span><input name="address" value="{{$form.Address}}"></label>
-        <label class="field"><span>Notas</span><textarea name="notes" rows="2">{{$form.Notes}}</textarea></label>
-        <div class="form-actions left">
-          {{if .Editing}}<a class="btn btn-soft btn-sm" href="/clientes">Cancelar</a>{{end}}
-          <button class="btn btn-primary btn-sm" type="submit">{{if .Editing}}Guardar cambios{{else}}Crear cliente{{end}}</button>
-        </div>
-      </form>
-    </section>
-    {{end}}
-  </div>
+  <section class="card card-tight table-card">
+    <div class="card-head padded">
+      <h2 class="card-title">Directorio de clientes</h2>
+      <span class="muted small">{{len .Customers}} registro{{if ne (len .Customers) 1}}s{{end}}</span>
+    </div>
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead>
+          <tr><th>Cliente</th><th>Cédula / RIF</th><th>Contacto</th><th>Estado</th><th></th></tr>
+        </thead>
+        <tbody>
+          {{range .Customers}}
+          <tr>
+            <td><strong>{{.Name}}</strong><div class="small muted">{{customerKind .Kind}}</div></td>
+            <td class="mono small">{{if .TaxID}}{{.TaxID}}{{if not (rifOK .TaxID)}} <span class="warn-text" title="Dígito verificador dudoso">⚠</span>{{end}}{{else}}—{{end}}</td>
+            <td class="small">{{if .Phone}}{{.Phone}}{{end}}{{if .Email}}<div class="muted">{{.Email}}</div>{{end}}{{if and (not .Phone) (not .Email)}}—{{end}}</td>
+            <td>{{if .IsActive}}<span class="tag tag-ok">activo</span>{{else}}<span class="tag">inactivo</span>{{end}}</td>
+            <td class="cell-actions">
+              {{if $.User.CanWriteBilling}}<a class="btn btn-ghost btn-sm" href="/clientes/{{.ID}}">Editar</a>{{end}}
+            </td>
+          </tr>
+          {{else}}
+          <tr><td colspan="5" class="muted small">Aún no hay clientes registrados.</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
+
+{{if .User.CanWriteBilling}}
+<dialog class="modal modal-md" id="customer-modal" data-dialog {{if or .Editing .OpenModal}}data-dialog-autopen{{end}} aria-labelledby="customer-modal-title">
+  <form method="post" action="{{if .Editing}}/clientes/{{.Editing.ID}}{{else}}/clientes{{end}}" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="customer-modal-title">{{if .Editing}}Editar cliente{{else}}Nuevo cliente{{end}}</h2>
+        <p>Completa los datos fiscales y de contacto del solicitante.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      {{if .Error}}<div class="flash flash-err" role="alert">{{.Error}}</div>{{end}}
+      <label class="field"><span>Nombre o razón social <b class="req">*</b></span>
+        <input name="name" value="{{$form.Name}}" required></label>
+      <div class="field-row">
+        <label class="field"><span>Tipo</span>
+          <select name="kind" required data-customer-kind>
+            <option value="paciente" {{if eq $form.Kind "paciente"}}selected{{end}}>Paciente</option>
+            <option value="clinica" {{if eq $form.Kind "clinica"}}selected{{end}}>Clínica</option>
+            <option value="aseguradora" {{if eq $form.Kind "aseguradora"}}selected{{end}}>Aseguradora</option>
+          </select>
+        </label>
+        <div class="field">
+          <span>Cédula o RIF</span>
+          <div class="tax-id-row">
+            <select name="tax_prefix" aria-label="Prefijo de cédula o RIF" data-tax-prefix>
+              <option value="V" {{if eq $form.TaxPrefix "V"}}selected{{end}}>V-</option>
+              <option value="E" {{if eq $form.TaxPrefix "E"}}selected{{end}}>E-</option>
+              <option value="J" {{if eq $form.TaxPrefix "J"}}selected{{end}}>J-</option>
+              {{if and $form.TaxPrefix (ne $form.TaxPrefix "V") (ne $form.TaxPrefix "E") (ne $form.TaxPrefix "J")}}
+              <option value="{{$form.TaxPrefix}}" selected>{{$form.TaxPrefix}}-</option>
+              {{end}}
+            </select>
+            <input name="tax_id_number" value="{{$form.TaxNumber}}" placeholder="30120382" inputmode="numeric" aria-label="Número de cédula o RIF">
+          </div>
+          <span class="muted small">Escribe solo el número: cédula de 6 a 8 dígitos o RIF de 9. Paciente usa V- por defecto; clínicas y aseguradoras usan J-.</span>
+        </div>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>Teléfono</span><input name="phone" value="{{$form.Phone}}"></label>
+        <label class="field"><span>Correo</span><input type="email" name="email" value="{{$form.Email}}"></label>
+      </div>
+      <label class="field"><span>Dirección</span><input name="address" value="{{$form.Address}}"></label>
+      <label class="field"><span>Notas</span><textarea name="notes" rows="2">{{$form.Notes}}</textarea></label>
+    </div>
+    <footer class="modal-actions">
+      {{if .Editing}}<a class="btn btn-ghost" href="/clientes">Cancelar</a>{{else}}<button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>{{end}}
+      <button class="btn btn-primary" type="submit">{{if .Editing}}Guardar cambios{{else}}Crear cliente{{end}}</button>
+    </footer>
+  </form>
+</dialog>
+{{end}}
 {{end}}

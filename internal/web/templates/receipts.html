@@ -3,12 +3,17 @@
   <div class="page-head">
     <div>
       <h1>Importaciones</h1>
+      <p class="muted small">Facturas de compra procesadas con IA o capturadas manualmente.</p>
     </div>
     {{if .User.CanWriteReceipts}}<a class="btn btn-primary btn-sm" href="/importaciones/nuevo">+ Importar recibo</a>{{end}}
   </div>
 
   {{if .Imports}}
   <section class="card card-tight table-card">
+    <div class="card-head padded">
+      <h2 class="card-title">Bandeja de importaciones</h2>
+      <span class="muted small">{{len .Imports}} registro{{if ne (len .Imports) 1}}s{{end}}</span>
+    </div>
     <div class="table-scroll">
       <table class="table compact">
         <thead>

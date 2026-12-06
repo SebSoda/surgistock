@@ -3,6 +3,7 @@
   <div class="page-head tight">
     <div>
       <h1>Documentos</h1>
+      <p class="muted small">Cotizaciones, notas de entrega y facturas internas con su estado, saldo y control fiscal.</p>
     </div>
     <div class="page-actions">
       <a class="btn btn-soft btn-sm" href="/por-pedir">Por pedir</a>
@@ -39,6 +40,10 @@
   </form>
 
   <section class="card card-tight table-card">
+    <div class="card-head padded">
+      <h2 class="card-title">Documentos registrados</h2>
+      <span class="muted small">{{.Total}} resultado{{if ne .Total 1}}s{{end}}</span>
+    </div>
     <div class="table-scroll">
       <table class="table compact">
         <thead>

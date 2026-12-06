@@ -12,7 +12,10 @@
         {{if .Product.TrackLots}} · <span class="tag tag-lot">lotes</span>{{end}}
       </p>
     </div>
-    <span class="status big-status {{stockClass .Product}}">{{stockWord .Product}} · {{.Product.Stock}} u.</span>
+    <div class="detail-actions">
+      <span class="status big-status {{stockClass .Product}}">{{stockWord .Product}} · {{.Product.Stock}} u.</span>
+      {{if .CanWriteInventory}}<button class="btn btn-primary btn-sm" type="button" data-dialog-open="#product-edit-modal">Editar ficha</button>{{end}}
+    </div>
   </div>
 
   <div class="detail-grid">
@@ -182,49 +185,6 @@
     </div>
 
     <aside class="detail-aside">
-      {{if .CanWriteInventory}}
-      <details class="card collapse">
-        <summary>Editar ficha</summary>
-        <div class="collapse-body">
-          <form method="post" action="/productos/{{.Product.ID}}" class="stack">
-            <label class="field"><span>Nombre</span><input name="name" value="{{.Product.Name}}" required></label>
-            <label class="field"><span>SKU</span><input name="sku" value="{{.Product.SKU}}" class="mono" required></label>
-            <label class="field">
-              <span>Categoría</span>
-              <select name="category_id" required>
-                {{range .Categories}}<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
-              </select>
-            </label>
-            <div class="field-row">
-              <label class="field"><span>Precio USD</span><input name="price" value="{{priceIn .Product.PriceUSDCents}}" inputmode="decimal" placeholder="Vacío = no venta"></label>
-              <label class="field"><span>Costo USD</span><input name="cost" value="{{priceIn .Product.CostUSDCents}}" inputmode="decimal"></label>
-            </div>
-            <div class="field-row">
-              <label class="field">
-                <span>IVA</span>
-                <select name="tax_kind">
-                  <option value="gravado" {{if eq .Product.TaxKind "gravado"}}selected{{end}}>Gravado 16%</option>
-                  <option value="exento" {{if eq .Product.TaxKind "exento"}}selected{{end}}>Exento</option>
-                  <option value="exonerado" {{if eq .Product.TaxKind "exonerado"}}selected{{end}}>Exonerado</option>
-                </select>
-              </label>
-              <label class="field"><span>Decreto</span><input name="tax_note" value="{{.Product.TaxNote}}" placeholder="Solo exonerado"></label>
-            </div>
-            <div class="field-row">
-              <label class="field"><span>Stock mínimo</span><input type="number" name="min_stock" min="0" value="{{.Product.MinStock}}"></label>
-              <label class="field"><span>Punto reorden</span><input type="number" name="reorder_point" min="0" value="{{.Product.ReorderPoint}}"></label>
-            </div>
-            <div class="checks">
-              <label class="check"><input type="checkbox" name="track_lots" {{if .Product.TrackLots}}checked{{end}}> Control por lotes</label>
-              <label class="check"><input type="checkbox" name="requires_sterilization" {{if .Product.RequiresSterilization}}checked{{end}}> Requiere esterilización</label>
-            </div>
-            <label class="field"><span>Notas técnicas</span><textarea name="notes" rows="2">{{.Product.Notes}}</textarea></label>
-            <button class="btn btn-primary" type="submit">Guardar cambios</button>
-          </form>
-        </div>
-      </details>
-      {{end}}
-
       <details class="card collapse">
         <summary>Compatibilidad ({{len .Compatible}})</summary>
         <div class="collapse-body">
@@ -271,4 +231,58 @@
     </aside>
   </div>
 </div>
+
+{{if .CanWriteInventory}}
+<dialog class="modal modal-lg" id="product-edit-modal" data-dialog aria-labelledby="product-edit-title">
+  <form method="post" action="/productos/{{.Product.ID}}" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="product-edit-title">Editar ficha</h2>
+        <p>{{.Product.SKU}} · {{.Product.Name}}</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      <div class="field-row">
+        <label class="field"><span>Nombre <b class="req">*</b></span><input name="name" value="{{.Product.Name}}" required></label>
+        <label class="field"><span>SKU <b class="req">*</b></span><input name="sku" value="{{.Product.SKU}}" class="mono" required></label>
+      </div>
+      <label class="field">
+        <span>Categoría</span>
+        <select name="category_id" required>
+          {{range .Categories}}<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <div class="field-row">
+        <label class="field"><span>Precio USD</span><input name="price" value="{{priceIn .Product.PriceUSDCents}}" inputmode="decimal" placeholder="Vacío = no venta"></label>
+        <label class="field"><span>Costo USD</span><input name="cost" value="{{priceIn .Product.CostUSDCents}}" inputmode="decimal"></label>
+      </div>
+      <div class="field-row">
+        <label class="field">
+          <span>IVA</span>
+          <select name="tax_kind">
+            <option value="gravado" {{if eq .Product.TaxKind "gravado"}}selected{{end}}>Gravado 16%</option>
+            <option value="exento" {{if eq .Product.TaxKind "exento"}}selected{{end}}>Exento</option>
+            <option value="exonerado" {{if eq .Product.TaxKind "exonerado"}}selected{{end}}>Exonerado</option>
+          </select>
+        </label>
+        <label class="field"><span>Decreto</span><input name="tax_note" value="{{.Product.TaxNote}}" placeholder="Solo exonerado"></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>Stock mínimo</span><input type="number" name="min_stock" min="0" value="{{.Product.MinStock}}"></label>
+        <label class="field"><span>Punto de reorden</span><input type="number" name="reorder_point" min="0" value="{{.Product.ReorderPoint}}"></label>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" name="track_lots" {{if .Product.TrackLots}}checked{{end}}> Control por lotes</label>
+        <label class="check"><input type="checkbox" name="requires_sterilization" {{if .Product.RequiresSterilization}}checked{{end}}> Requiere esterilización</label>
+      </div>
+      <label class="field"><span>Notas técnicas</span><textarea name="notes" rows="3">{{.Product.Notes}}</textarea></label>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Guardar cambios</button>
+    </footer>
+  </form>
+</dialog>
+{{end}}
 {{end}}

@@ -17,6 +17,7 @@ type usersPageData struct {
 	NewUsername string
 	NewPassword string
 	Error       string
+	OpenModal   bool
 }
 
 func (s *Server) usersPage(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +48,7 @@ func (s *Server) userCreate(w http.ResponseWriter, r *http.Request) {
 		Password:    r.FormValue("password"),
 	})
 	if err != nil {
-		s.renderUsers(w, r, usersPageData{Error: fieldErrorText(err)})
+		s.renderUsers(w, r, usersPageData{Error: fieldErrorText(err), OpenModal: true})
 		return
 	}
 	data := usersPageData{}

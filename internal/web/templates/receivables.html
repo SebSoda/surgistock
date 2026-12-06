@@ -3,6 +3,7 @@
   <div class="page-head tight">
     <div>
       <h1>Cuentas por cobrar</h1>
+      <p class="muted small">Documentos emitidos con saldo pendiente y acceso directo al cobro.</p>
     </div>
     <div class="page-actions">
       <a class="btn btn-soft btn-sm" href="/documentos">Documentos</a>
@@ -10,6 +11,10 @@
   </div>
 
   <section class="card card-tight table-card">
+    <div class="card-head padded">
+      <h2 class="card-title">Saldos pendientes</h2>
+      <span class="muted small">{{len .Documents}} documento{{if ne (len .Documents) 1}}s{{end}}</span>
+    </div>
     <div class="table-scroll">
       <table class="table compact">
         <thead>

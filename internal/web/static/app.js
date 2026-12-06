@@ -118,6 +118,19 @@
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
+    var categoryRename = target.closest("[data-category-rename]");
+    if (categoryRename) {
+      var renameDialog = document.getElementById("category-rename-modal");
+      var renameForm = renameDialog ? renameDialog.querySelector("[data-category-rename-form]") : null;
+      var renameInput = renameDialog ? renameDialog.querySelector("[data-category-rename-name]") : null;
+      if (renameDialog && renameForm && renameInput) {
+        event.preventDefault();
+        renameForm.action = "/categorias/" + categoryRename.getAttribute("data-id") + "/renombrar";
+        renameInput.value = categoryRename.getAttribute("data-name") || "";
+        openDialog(renameDialog, categoryRename);
+      }
+      return;
+    }
     var copyButton = target.closest("[data-copy-target]");
     if (copyButton) {
       var selector = copyButton.getAttribute("data-copy-target");

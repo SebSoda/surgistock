@@ -22,6 +22,7 @@ type customersPageData struct {
 	Form      clientFormValues
 	Error     string
 	Warning   string
+	OpenModal bool
 }
 
 type clientFormValues struct {
@@ -143,7 +144,7 @@ func (s *Server) customerCreate(w http.ResponseWriter, r *http.Request) {
 	form := clientFormFromRequest(r)
 	customer, err := s.svc.CreateCustomer(r.Context(), form.input())
 	if err != nil {
-		s.renderCustomers(w, r, customersPageData{Form: form, Error: fieldErrorText(err)})
+		s.renderCustomers(w, r, customersPageData{Form: form, Error: fieldErrorText(err), OpenModal: true})
 		return
 	}
 	warning := ""
@@ -162,7 +163,7 @@ func (s *Server) customerUpdate(w http.ResponseWriter, r *http.Request) {
 	form := clientFormFromRequest(r)
 	if _, err := s.svc.UpdateCustomer(r.Context(), id, form.input()); err != nil {
 		customer, _ := s.svc.Customer(r.Context(), id)
-		s.renderCustomers(w, r, customersPageData{Editing: &customer, Form: form, Error: fieldErrorText(err)})
+		s.renderCustomers(w, r, customersPageData{Editing: &customer, Form: form, Error: fieldErrorText(err), OpenModal: true})
 		return
 	}
 	s.redirectWith(w, r, "/clientes", "Cliente actualizado.", "ok")

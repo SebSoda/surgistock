@@ -1,32 +1,15 @@
 {{define "content"}}
-<div class="page">
-  <div class="page-head">
+<div class="page page-tight">
+  <div class="page-head tight">
     <div>
       <a class="link back" href="/">← Volver al catálogo</a>
-      <h1>Gestión y clasificación de categorías</h1>
-      <p class="muted">Jerarquía con claves foráneas: renombrar no duplica datos, eliminar reasigna productos en una transacción.</p>
+      <h1>Categorías</h1>
+      <p class="muted small">Organiza el catálogo por especialidad. Renombrar no duplica productos; eliminar reasigna los existentes.</p>
+    </div>
+    <div class="page-actions">
+      <button class="btn btn-primary btn-sm" type="button" data-dialog-open="#category-create-modal">+ Nueva categoría</button>
     </div>
   </div>
-
-  <form method="post" action="/categorias" class="card create-category">
-    <h2 class="card-title">Nueva categoría o subcategoría</h2>
-    <div class="field-row three">
-      <label class="field">
-        <span>Nombre</span>
-        <input name="name" required placeholder="Ej. Implantes maxilofaciales">
-      </label>
-      <label class="field">
-        <span>Depende de</span>
-        <select name="parent_id">
-          <option value="">— Es categoría principal —</option>
-          {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
-        </select>
-      </label>
-      <div class="field align-end">
-        <button class="btn btn-primary" type="submit">Crear</button>
-      </div>
-    </div>
-  </form>
 
   <div class="tree">
     {{range .Tree}}
@@ -44,19 +27,22 @@
           </div>
         </div>
         <div class="tree-actions">
-          <form method="post" action="/categorias/{{.ID}}/renombrar" class="inline-form">
-            <input name="name" value="{{.Name}}" aria-label="Nuevo nombre de {{.Name}}" required>
-            <button class="btn btn-ghost btn-sm" type="submit">Renombrar</button>
-          </form>
-          <form method="post" action="/categorias/{{.ID}}/eliminar" class="inline-form"
-                data-confirm="¿Eliminar la categoría {{.Name}} y su subárbol? Los productos se reasignarán al destino seleccionado." data-confirm-label="Eliminar categoría">
-            {{$nodeID := .ID}}
-            <select name="destination_id" aria-label="Destino de los productos">
-              <option value="">— Destino si hay productos —</option>
-              {{range $.Categories}}{{if ne .ID $nodeID}}<option value="{{.ID}}">{{.Label}}</option>{{end}}{{end}}
-            </select>
-            <button class="btn btn-ghost btn-sm danger-text" type="submit">Eliminar</button>
-          </form>
+          <button class="btn btn-ghost btn-sm" type="button" data-category-rename
+                  data-id="{{.ID}}" data-name="{{.Name}}">Renombrar</button>
+          <details class="row-danger">
+            <summary class="btn btn-ghost btn-sm danger-text">Eliminar</summary>
+            <form method="post" action="/categorias/{{.ID}}/eliminar" class="stack row-danger-form"
+                  data-confirm="¿Eliminar la categoría {{.Name}} y su subárbol? Los productos se reasignarán al destino seleccionado." data-confirm-label="Eliminar categoría">
+              {{$nodeID := .ID}}
+              <label class="field"><span>Destino de los productos</span>
+                <select name="destination_id" aria-label="Destino de los productos">
+                  <option value="">— Destino si hay productos —</option>
+                  {{range $.Categories}}{{if ne .ID $nodeID}}<option value="{{.ID}}">{{.Label}}</option>{{end}}{{end}}
+                </select>
+              </label>
+              <button class="btn btn-danger btn-sm" type="submit">Eliminar categoría</button>
+            </form>
+          </details>
         </div>
       </header>
 
@@ -71,19 +57,24 @@
             </div>
             <span class="tag">{{.TotalCount}}</span>
           </div>
-          <form method="post" action="/categorias/{{.ID}}/renombrar" class="inline-form">
-            <input name="name" value="{{.Name}}" aria-label="Nuevo nombre de {{.Name}}" required>
-            <button class="btn btn-ghost btn-sm" type="submit">Renombrar</button>
-          </form>
-          <form method="post" action="/categorias/{{.ID}}/eliminar" class="inline-form"
-                data-confirm="¿Eliminar la subcategoría {{.Name}}?" data-confirm-label="Eliminar subcategoría">
-            {{$childID := .ID}}
-            <select name="destination_id" aria-label="Destino de los productos">
-              <option value="">— Anexar a la categoría principal —</option>
-              {{range $.Categories}}{{if ne .ID $childID}}<option value="{{.ID}}">{{.Label}}</option>{{end}}{{end}}
-            </select>
-            <button class="btn btn-ghost btn-sm danger-text" type="submit">Eliminar</button>
-          </form>
+          <div class="subnode-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-category-rename
+                    data-id="{{.ID}}" data-name="{{.Name}}">Renombrar</button>
+            <details class="row-danger">
+              <summary class="btn btn-ghost btn-sm danger-text">Eliminar</summary>
+              <form method="post" action="/categorias/{{.ID}}/eliminar" class="stack row-danger-form"
+                    data-confirm="¿Eliminar la subcategoría {{.Name}}?" data-confirm-label="Eliminar subcategoría">
+                {{$childID := .ID}}
+                <label class="field"><span>Destino de los productos</span>
+                  <select name="destination_id" aria-label="Destino de los productos">
+                    <option value="">— Anexar a la categoría principal —</option>
+                    {{range $.Categories}}{{if ne .ID $childID}}<option value="{{.ID}}">{{.Label}}</option>{{end}}{{end}}
+                  </select>
+                </label>
+                <button class="btn btn-danger btn-sm" type="submit">Eliminar subcategoría</button>
+              </form>
+            </details>
+          </div>
         </article>
         {{end}}
       </div>
@@ -97,42 +88,90 @@
   <section class="card">
     <div class="card-head">
       <h2 class="card-title">Trasladar producto entre categorías</h2>
-      <button class="btn btn-soft btn-sm js-only" type="button" data-dialog-open="#transfer-modal">Trasladar producto</button>
+      <button class="btn btn-soft btn-sm" type="button" data-dialog-open="#transfer-modal">Trasladar producto</button>
     </div>
     <p class="hint">El traslado cambia la categoría del producto sin duplicarlo. Los productos con stock conservan sus lotes y movimientos.</p>
   </section>
-
-  <dialog class="modal modal-md" id="transfer-modal" data-dialog data-inline-fallback open aria-labelledby="transfer-modal-title">
-    <form method="post" action="/productos/mover" class="modal-form">
-      <header class="modal-head">
-        <div>
-          <h2 id="transfer-modal-title">Trasladar producto</h2>
-          <p>Elige el producto y la categoría destino.</p>
-        </div>
-        <button type="button" class="icon-btn js-only" data-dialog-close aria-label="Cerrar">×</button>
-      </header>
-      <div class="modal-body">
-        <label class="field">
-          <span>Producto <b class="req">*</b></span>
-          <select name="product_id" required>
-            <option value="">— Seleccionar —</option>
-            {{range .Products}}<option value="{{.ID}}">{{.SKU}} · {{.Name}}</option>{{end}}
-          </select>
-        </label>
-        <label class="field">
-          <span>Categoría destino <b class="req">*</b></span>
-          <select name="category_id" required>
-            <option value="">— Seleccionar —</option>
-            {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
-          </select>
-        </label>
-        <p class="hint">Si el producto tiene lotes, se conservan con su vencimiento y existencias.</p>
-      </div>
-      <footer class="modal-actions">
-        <button class="btn btn-soft js-only" type="button" data-dialog-close>Cancelar</button>
-        <button class="btn btn-primary" type="submit">Trasladar</button>
-      </footer>
-    </form>
-  </dialog>
 </div>
+
+<dialog class="modal modal-md" id="category-create-modal" data-dialog aria-labelledby="category-create-title">
+  <form method="post" action="/categorias" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="category-create-title">Nueva categoría</h2>
+        <p>Crea una categoría principal o una subcategoría dentro de otra.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      <label class="field"><span>Nombre <b class="req">*</b></span>
+        <input name="name" required placeholder="Ej. Implantes maxilofaciales">
+      </label>
+      <label class="field"><span>Depende de</span>
+        <select name="parent_id">
+          <option value="">— Es categoría principal —</option>
+          {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+        </select>
+      </label>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Crear categoría</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="modal modal-sm" id="category-rename-modal" data-dialog aria-labelledby="category-rename-title">
+  <form method="post" action="" class="modal-form" data-category-rename-form>
+    <header class="modal-head">
+      <div>
+        <h2 id="category-rename-title">Renombrar categoría</h2>
+        <p>El nuevo nombre se aplica a todos los productos que la usan.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      <label class="field"><span>Nombre <b class="req">*</b></span>
+        <input name="name" required data-category-rename-name>
+      </label>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Guardar nombre</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="modal modal-md" id="transfer-modal" data-dialog aria-labelledby="transfer-modal-title">
+  <form method="post" action="/productos/mover" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="transfer-modal-title">Trasladar producto</h2>
+        <p>Elige el producto y la categoría destino.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      <label class="field">
+        <span>Producto <b class="req">*</b></span>
+        <select name="product_id" required>
+          <option value="">— Seleccionar —</option>
+          {{range .Products}}<option value="{{.ID}}">{{.SKU}} · {{.Name}}</option>{{end}}
+        </select>
+      </label>
+      <label class="field">
+        <span>Categoría destino <b class="req">*</b></span>
+        <select name="category_id" required>
+          <option value="">— Seleccionar —</option>
+          {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <p class="hint">Si el producto tiene lotes, se conservan con su vencimiento y existencias.</p>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Trasladar</button>
+    </footer>
+  </form>
+</dialog>
 {{end}}

@@ -13,6 +13,12 @@
     </div>
     <div class="page-actions">
       <button class="btn btn-soft btn-sm" type="button" data-print>Imprimir / PDF</button>
+      {{if and .User.CanWriteBilling (or (eq $doc.Status "emitida") (eq $doc.Status "pagada"))}}
+        {{if and $doc.MovesStock (gt $doc.BalanceUSD 0)}}
+        <button class="btn btn-soft btn-sm" type="button" data-dialog-open="#payment-modal">Registrar pago</button>
+        {{end}}
+        <button class="btn btn-ghost btn-sm danger-text" type="button" data-dialog-open="#annul-modal">Anular</button>
+      {{end}}
       {{if and (eq $doc.Status "borrador") .User.CanWriteBilling}}
       <form method="post" action="/documentos/{{$doc.ID}}/emitir"
             data-confirm="¿Emitir {{$doc.InternalNumber}}?{{if $doc.MovesStock}} Se descontará stock.{{end}}" data-confirm-label="Emitir documento">
@@ -176,54 +182,73 @@
     </div>
   </section>
   {{end}}
-
-  {{if .User.CanWriteBilling}}
-  {{if or (eq $doc.Status "emitida") (eq $doc.Status "pagada")}}
-  <div class="split-compact no-print">
-    {{if and $doc.MovesStock (gt $doc.BalanceUSD 0)}}
-    <section class="card card-tight">
-      <h2 class="card-title">Registrar pago</h2>
-      <form method="post" action="/documentos/{{$doc.ID}}/pagos" class="stack">
-        <div class="field-row">
-          <label class="field"><span>Método</span>
-            <select name="method">
-              <option value="efectivo_usd">Efectivo USD</option>
-              <option value="efectivo_ves">Efectivo Bs.</option>
-              <option value="zelle">Zelle</option>
-              <option value="transferencia">Transferencia</option>
-              <option value="pago_movil">Pago móvil</option>
-              <option value="tarjeta">Tarjeta</option>
-            </select>
-          </label>
-          <label class="field"><span>Moneda</span>
-            <select name="currency">
-              <option value="USD">USD</option>
-              <option value="VES">Bs.</option>
-            </select>
-          </label>
-        </div>
-        <div class="field-row">
-          <label class="field"><span>Monto</span><input name="amount" inputmode="decimal" required placeholder="{{money $doc.BalanceUSD}}"></label>
-          <label class="field"><span>Tasa (Bs/USD)</span><input name="rate" inputmode="decimal" placeholder="{{printf "%.2f" .Rate}}"></label>
-        </div>
-        <label class="field"><span>Referencia</span><input name="reference" placeholder="Zelle, transferencia…"></label>
-        <div class="form-actions left"><button class="btn btn-primary btn-sm" type="submit">Registrar pago</button></div>
-      </form>
-      <p class="hint">El IGTF solo se calcula si está activo en Ajustes y el pago no es en bolívares.</p>
-    </section>
-    {{end}}
-
-    <section class="card card-tight danger-zone">
-      <h2 class="card-title">Anular documento</h2>
-      <p class="muted small">Genera una nota de crédito por el total y devuelve el stock a sus lotes originales. No se borra nada.</p>
-      <form method="post" action="/documentos/{{$doc.ID}}/anular" class="stack"
-            data-confirm="¿Anular {{$doc.InternalNumber}} y generar nota de crédito?" data-confirm-label="Anular documento">
-        <label class="field"><span>Motivo</span><input name="reason" placeholder="Error de digitación, devolución…" required></label>
-        <div class="form-actions left"><button class="btn btn-danger btn-sm" type="submit">Anular y generar nota de crédito</button></div>
-      </form>
-    </section>
-  </div>
-  {{end}}
-  {{end}}
 </div>
+
+{{if .User.CanWriteBilling}}
+{{if or (eq $doc.Status "emitida") (eq $doc.Status "pagada")}}
+{{if and $doc.MovesStock (gt $doc.BalanceUSD 0)}}
+<dialog class="modal modal-md" id="payment-modal" data-dialog aria-labelledby="payment-modal-title">
+  <form method="post" action="/documentos/{{$doc.ID}}/pagos" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="payment-modal-title">Registrar pago</h2>
+        <p>{{$doc.InternalNumber}} · saldo ${{money $doc.BalanceUSD}} · {{if $doc.CustomerName}}{{$doc.CustomerName}}{{else}}Consumidor final{{end}}</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      <div class="field-row">
+        <label class="field"><span>Método</span>
+          <select name="method">
+            <option value="efectivo_usd">Efectivo USD</option>
+            <option value="efectivo_ves">Efectivo Bs.</option>
+            <option value="zelle">Zelle</option>
+            <option value="transferencia">Transferencia</option>
+            <option value="pago_movil">Pago móvil</option>
+            <option value="tarjeta">Tarjeta</option>
+          </select>
+        </label>
+        <label class="field"><span>Moneda</span>
+          <select name="currency">
+            <option value="USD">USD</option>
+            <option value="VES">Bs.</option>
+          </select>
+        </label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>Monto</span><input name="amount" inputmode="decimal" required placeholder="{{money $doc.BalanceUSD}}"></label>
+        <label class="field"><span>Tasa (Bs/USD)</span><input name="rate" inputmode="decimal" placeholder="{{printf "%.2f" .Rate}}"></label>
+      </div>
+      <label class="field"><span>Referencia</span><input name="reference" placeholder="Zelle, transferencia…"></label>
+      <p class="hint">El IGTF solo se calcula si está activo en Ajustes y el pago no es en bolívares.</p>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Registrar pago</button>
+    </footer>
+  </form>
+</dialog>
+{{end}}
+
+<dialog class="modal modal-sm" id="annul-modal" data-dialog data-no-backdrop aria-labelledby="annul-modal-title">
+  <form method="post" action="/documentos/{{$doc.ID}}/anular" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="annul-modal-title">Anular documento</h2>
+        <p>{{$doc.InternalNumber}} · se generará una nota de crédito por el total.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      <p class="hint">El stock vuelve a sus lotes originales y no se borra nada. Esta acción no se puede deshacer.</p>
+      <label class="field"><span>Motivo <b class="req">*</b></span><input name="reason" placeholder="Error de digitación, devolución…" required></label>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-danger" type="submit">Anular y generar nota de crédito</button>
+    </footer>
+  </form>
+</dialog>
+{{end}}
+{{end}}
 {{end}}
