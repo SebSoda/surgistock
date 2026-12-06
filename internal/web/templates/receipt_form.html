@@ -4,17 +4,29 @@
     <div>
       <a class="link back" href="/importaciones">← Importaciones</a>
       <h1>Importar recibo</h1>
-      <p class="muted small">Sube hasta {{.MaxImages}} fotos (JPG, PNG, WebP o GIF, máx. 5 MB).</p>
+      <p class="muted small">Elige cómo quieres registrar la factura de compra.</p>
     </div>
   </div>
 
+  <nav class="mode-switch" aria-label="Modo de importación">
+    <a class="mode-option active" href="/importaciones/nuevo" aria-current="page">
+      <strong>Con IA</strong>
+      <small>Sube fotos y deja que Gemini extraiga los datos.</small>
+    </a>
+    <a class="mode-option" href="/importaciones/manual">
+      <strong>Manual</strong>
+      <small>Escribe el proveedor, la factura y los productos paso a paso.</small>
+    </a>
+  </nav>
+
   {{if not .HasKey}}
   <div class="flash flash-err" role="status">
-    <span>Falta la API key de Gemini. <a class="link" href="/ajustes">Configúrala en Ajustes</a>.</span>
+    <span>Falta la API key de Gemini. Puedes <a class="link" href="#pegar-respuesta">pegar una respuesta manualmente</a> o <a class="link" href="/ajustes">configurarla en Ajustes</a>.</span>
   </div>
   {{end}}
 
   <form method="post" action="/importaciones" enctype="multipart/form-data" class="card card-tight">
+    <h2 class="card-title">Analizar fotos con Gemini</h2>
     <label class="field">
       <span>Fotos del recibo</span>
       <input type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
@@ -26,12 +38,44 @@
     </div>
   </form>
 
+  <details class="card card-tight" id="pegar-respuesta" {{if .PasteError}}open{{end}}>
+    <summary>¿Gemini no está disponible? Pega la respuesta del chat</summary>
+    <div class="stack" style="margin-top:12px">
+      <p class="hint tight">
+        Copia el prompt, envíalo junto con la foto del recibo a tu chat de confianza y pega aquí la respuesta JSON.
+        Sirve si la API de Gemini no responde o no tienes la clave configurada.
+      </p>
+
+      <label class="field">
+        <span>Prompt para copiar</span>
+        <textarea id="receipt-prompt" rows="7" readonly>{{.Prompt}}</textarea>
+      </label>
+      <div class="form-actions left">
+        <button class="btn btn-soft btn-sm" type="button" data-copy-target="#receipt-prompt">Copiar prompt</button>
+        <span class="muted small" data-copy-status aria-live="polite"></span>
+      </div>
+
+      {{if .PasteError}}<div class="flash flash-err" role="alert">{{.PasteError}}</div>{{end}}
+
+      <form method="post" action="/importaciones/pegar" class="stack">
+        <label class="field">
+          <span>Respuesta JSON del chat</span>
+          <textarea name="raw_response" rows="8" required placeholder='{"vendor":"...","items":[...]}'>{{.PastedJSON}}</textarea>
+        </label>
+        <div class="form-actions left">
+          <button class="btn btn-primary btn-sm" type="submit">Usar esta respuesta</button>
+        </div>
+      </form>
+    </div>
+  </details>
+
   <details class="card card-tight raw-card">
     <summary>Cómo funciona</summary>
     <ol class="steps tight">
       <li>Gemini extrae factura, ítems, cantidades y precios (solo si están en USD).</li>
       <li>Revisas y corriges todo: proveedor, n.º de factura, ítems y categorías en lote.</li>
       <li>Al confirmar se vinculan o crean productos y se registra la entrada de stock.</li>
+      <li>Si eliges el modo manual, tú escribes el proveedor, la factura y los productos paso a paso.</li>
     </ol>
   </details>
 </div>

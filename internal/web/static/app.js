@@ -93,9 +93,39 @@
     });
   }
 
+  var autoDialog = document.querySelector("dialog[data-dialog-autopen]");
+  if (autoDialog) {
+    autoDialog.removeAttribute("data-dialog-autopen");
+    window.setTimeout(function () { openDialog(autoDialog, null); }, 30);
+  }
+
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
+    var copyButton = target.closest("[data-copy-target]");
+    if (copyButton) {
+      var selector = copyButton.getAttribute("data-copy-target");
+      var source = selector ? document.querySelector(selector) : null;
+      if (source) {
+        var text = source.value || source.textContent || "";
+        var status = copyButton.parentElement ? copyButton.parentElement.querySelector("[data-copy-status]") : null;
+        var done = function (ok) {
+          if (status) status.textContent = ok ? "Prompt copiado." : "Selecciona el texto y cópialo manualmente.";
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { done(true); }, function () {
+            source.focus();
+            source.select();
+            try { done(document.execCommand("copy")); } catch (e) { done(false); }
+          });
+        } else {
+          source.focus();
+          source.select();
+          try { done(document.execCommand("copy")); } catch (e) { done(false); }
+        }
+        return;
+      }
+    }
     var opener = target.closest("[data-dialog-open]");
     if (opener) {
       var selector = opener.getAttribute("data-dialog-open");
@@ -275,8 +305,7 @@
         !String(fieldValue(row, "description") || "").trim() &&
         !String(fieldValue(row, "price") || "").trim() &&
         !String(fieldValue(row, "discount") || "").trim() &&
-        qty === "1" && rowKind(row) === "product" &&
-        rowTax(row) === "gravado" && rowFulfillment(row) === "stock";
+        qty === "1";
     };
     var resetRow = function (row) {
       if (!row) return;
@@ -752,6 +781,497 @@
 
     renderLines();
     setStep(currentStep, false);
+  }
+
+  // ---- Wizard de importación manual ----
+  var manualWizard = document.querySelector("[data-manual-wizard]");
+  if (manualWizard) {
+    var manualForm = manualWizard.querySelector("[data-manual-form]");
+    var manualSteps = Array.prototype.slice.call(manualWizard.querySelectorAll("[data-step]"));
+    var manualTabs = Array.prototype.slice.call(manualWizard.querySelectorAll("[data-goto]"));
+    var manualStatus = manualWizard.querySelector("[data-wizard-status]");
+    var manualLines = manualWizard.querySelector("[data-manual-lines]");
+    var manualBody = manualLines ? manualLines.querySelector("tbody") : null;
+    var manualList = manualWizard.querySelector("[data-manual-line-list]");
+    var manualEmpty = manualWizard.querySelector("[data-manual-line-empty]");
+    var manualSummary = manualWizard.querySelector("[data-manual-review-summary]");
+    var manualReviewLines = manualWizard.querySelector("[data-manual-review-lines]");
+    var manualWarning = manualWizard.querySelector("[data-manual-review-warning]");
+    var manualSupplierSelect = manualWizard.querySelector('select[name="supplier_id"]');
+    var manualExistingPanel = manualWizard.querySelector("[data-supplier-existing]");
+    var manualNewPanel = manualWizard.querySelector("[data-supplier-new]");
+    var manualSuggestions = manualWizard.querySelector("[data-supplier-suggestions]");
+    var manualSuggestionsEmpty = manualWizard.querySelector("[data-suggestions-empty]");
+    var manualCurrent = parseInt(manualWizard.getAttribute("data-start-step") || "1", 10);
+    if (!(manualCurrent >= 1 && manualCurrent <= manualSteps.length)) manualCurrent = 1;
+    var manualMax = manualCurrent;
+    var manualEditing = null;
+
+    var manualDialog = document.getElementById("manual-line-modal");
+    var manualLineForm = manualDialog ? manualDialog.querySelector("[data-manual-line-form]") : null;
+    var manualLineTitle = manualDialog ? manualDialog.querySelector("[data-manual-line-title]") : null;
+    var manualLineError = manualDialog ? manualDialog.querySelector("[data-manual-line-error]") : null;
+    var manualExistingFields = manualDialog ? manualDialog.querySelector("[data-manual-existing-fields]") : null;
+    var manualCategoryField = manualDialog ? manualDialog.querySelector("[data-manual-category-field]") : null;
+    var manualProduct = manualDialog ? manualDialog.querySelector("[data-manual-line-product]") : null;
+    var manualName = manualDialog ? manualDialog.querySelector("[data-manual-line-name]") : null;
+    var manualCode = manualDialog ? manualDialog.querySelector("[data-manual-line-code]") : null;
+    var manualQty = manualDialog ? manualDialog.querySelector("[data-manual-line-qty]") : null;
+    var manualUnit = manualDialog ? manualDialog.querySelector("[data-manual-line-unit]") : null;
+    var manualPrice = manualDialog ? manualDialog.querySelector("[data-manual-line-price]") : null;
+    var manualTotal = manualDialog ? manualDialog.querySelector("[data-manual-line-total]") : null;
+    var manualCategory = manualDialog ? manualDialog.querySelector("[data-manual-line-category]") : null;
+    var manualNotes = manualDialog ? manualDialog.querySelector("[data-manual-line-notes]") : null;
+    var manualSave = manualDialog ? manualDialog.querySelector("[data-manual-line-save]") : null;
+
+    var manualMake = function (tag, className, text) {
+      var el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined && text !== null) el.textContent = text;
+      return el;
+    };
+    var manualField = function (row, name) { return row ? row.querySelector('[name="' + name + '"]') : null; };
+    var manualValue = function (row, name) {
+      var el = manualField(row, name);
+      return el ? el.value : "";
+    };
+    var manualSet = function (row, name, value) {
+      var el = manualField(row, name);
+      if (el) el.value = value;
+    };
+    var manualNum = function (value) {
+      var raw = String(value || "").trim().replace(/\s/g, "");
+      if (!raw) return 0;
+      if (raw.indexOf(",") !== -1) raw = raw.replace(/\./g, "").replace(",", ".");
+      var n = parseFloat(raw);
+      return isNaN(n) ? 0 : n;
+    };
+    var manualMoney = function (value) { return "$" + value.toFixed(2); };
+    var manualRows = function () { return manualBody ? Array.prototype.slice.call(manualBody.rows) : []; };
+    var manualKind = function (row) { return manualValue(row, "item_kind") || "existing"; };
+    var manualProductOption = function (row) {
+      var select = manualField(row, "product_id");
+      return select && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+    };
+    var manualRowEmpty = function (row) {
+      if (!row) return true;
+      var qty = String(manualValue(row, "qty") || "1").trim() || "1";
+      return !manualValue(row, "product_id") && !String(manualValue(row, "name") || "").trim() &&
+        !String(manualValue(row, "price") || "").trim() && !String(manualValue(row, "notes") || "").trim() &&
+        qty === "1";
+    };
+    var manualResetRow = function (row) {
+      if (!row) return;
+      manualSet(row, "item_kind", "existing");
+      manualSet(row, "product_id", "");
+      manualSet(row, "name", "");
+      manualSet(row, "item_code", "");
+      manualSet(row, "qty", "1");
+      manualSet(row, "unit", "");
+      manualSet(row, "price", "");
+      manualSet(row, "line_total", "");
+      manualSet(row, "category_id", "");
+      manualSet(row, "notes", "");
+    };
+    var manualFindEmpty = function () {
+      var all = manualRows();
+      for (var i = 0; i < all.length; i++) if (manualRowEmpty(all[i])) return all[i];
+      return null;
+    };
+    var manualEnsureRow = function () {
+      var row = manualFindEmpty();
+      if (row) return row;
+      var last = manualBody && manualBody.rows.length ? manualBody.rows[manualBody.rows.length - 1] : null;
+      if (!last) return null;
+      row = last.cloneNode(true);
+      manualResetRow(row);
+      manualBody.appendChild(row);
+      return row;
+    };
+    var manualSelectedMode = function () {
+      var checked = manualForm ? manualForm.querySelector('input[name="supplier_mode"]:checked') : null;
+      return checked ? checked.value : "existing";
+    };
+    var manualSupplierLabel = function () {
+      if (manualSelectedMode() === "new") {
+        var name = manualForm.querySelector('input[name="vendor"]');
+        return name && name.value.trim() ? name.value.trim() : "Proveedor nuevo";
+      }
+      if (!manualSupplierSelect || !manualSupplierSelect.selectedOptions[0]) return "Sin proveedor";
+      return manualSupplierSelect.selectedOptions[0].textContent || "Sin proveedor";
+    };
+    var manualInvoiceLabel = function () {
+      var input = manualForm ? manualForm.querySelector('input[name="invoice_number"]') : null;
+      return input && input.value.trim() ? input.value.trim() : "Sin número";
+    };
+    var manualDateLabel = function () {
+      var input = manualForm ? manualForm.querySelector('input[name="receipt_date"]') : null;
+      return input && input.value ? input.value : "—";
+    };
+    var manualTotalValue = function () {
+      var total = 0;
+      manualRows().forEach(function (row) {
+        if (manualRowEmpty(row)) return;
+        var qty = parseFloat(manualValue(row, "qty")) || 0;
+        var price = manualNum(manualValue(row, "price"));
+        total += qty * price;
+      });
+      return total;
+    };
+
+    var manualSyncSupplier = function () {
+      var mode = manualSelectedMode();
+      if (manualExistingPanel) manualExistingPanel.hidden = mode !== "existing";
+      if (manualNewPanel) manualNewPanel.hidden = mode !== "new";
+      if (manualSuggestions) manualSuggestions.hidden = mode !== "existing";
+      var supplierID = manualSupplierSelect ? manualSupplierSelect.value : "";
+      var chips = manualSuggestions ? manualSuggestions.querySelectorAll("[data-suggestion]") : [];
+      var shown = 0;
+      for (var i = 0; i < chips.length; i++) {
+        var match = mode === "existing" && supplierID && chips[i].getAttribute("data-supplier-id") === supplierID;
+        chips[i].hidden = !match;
+        if (match) shown++;
+      }
+      if (manualSuggestionsEmpty) manualSuggestionsEmpty.hidden = shown > 0 || mode !== "existing" || !supplierID;
+    };
+
+    var manualBuildCard = function (row) {
+      var kind = manualKind(row);
+      var option = manualProductOption(row);
+      var name = String(manualValue(row, "name") || "").trim();
+      if (!name && option && option.value) name = option.getAttribute("data-name") || option.textContent || "Producto";
+      if (!name) name = "Producto nuevo";
+      var code = String(manualValue(row, "item_code") || "").trim();
+      if (!code && option && option.value) code = option.getAttribute("data-sku") || "";
+      var qty = parseFloat(manualValue(row, "qty")) || 0;
+      var price = manualNum(manualValue(row, "price"));
+      var total = manualNum(manualValue(row, "line_total"));
+      if (!total) total = qty * price;
+      var card = manualMake("article", "line-card");
+      var main = manualMake("div", "line-card-main");
+      var top = manualMake("div", "line-card-top");
+      top.appendChild(manualMake("span", "sku", code || "—"));
+      top.appendChild(manualMake("span", "line-card-title", name));
+      top.appendChild(manualMake("span", "tag", kind === "new" ? "nuevo" : "catálogo"));
+      main.appendChild(top);
+      main.appendChild(manualMake("div", "line-card-meta",
+        qty + " × " + manualMoney(price) + " · " + (manualValue(row, "unit") || "und")));
+      var actions = manualMake("div", "line-card-actions");
+      var edit = manualMake("button", "btn btn-soft btn-sm", "Editar");
+      edit.type = "button";
+      edit.addEventListener("click", function () { manualOpen(row, false, edit); });
+      var remove = manualMake("button", "btn btn-ghost btn-sm danger-text", "Quitar");
+      remove.type = "button";
+      remove.addEventListener("click", function () {
+        manualResetRow(row);
+        manualRender();
+        manualUpdate();
+      });
+      actions.appendChild(edit);
+      actions.appendChild(remove);
+      card.appendChild(main);
+      card.appendChild(manualMake("div", "line-card-total", manualMoney(total)));
+      card.appendChild(actions);
+      return card;
+    };
+
+    var manualRender = function () {
+      if (!manualList) return;
+      while (manualList.firstChild) manualList.removeChild(manualList.firstChild);
+      var count = 0;
+      manualRows().forEach(function (row) {
+        if (manualRowEmpty(row)) return;
+        count++;
+        manualList.appendChild(manualBuildCard(row));
+      });
+      if (manualEmpty) manualEmpty.hidden = count > 0;
+    };
+
+    var manualClearError = function () {
+      if (!manualLineError) return;
+      manualLineError.textContent = "";
+      manualLineError.hidden = true;
+    };
+    var manualShowError = function (message) {
+      if (!manualLineError) return;
+      manualLineError.textContent = message;
+      manualLineError.hidden = false;
+    };
+    var manualSelectedKind = function () {
+      var checked = manualLineForm ? manualLineForm.querySelector('input[name="manual_line_kind"]:checked') : null;
+      return checked ? checked.value : "existing";
+    };
+    var manualSyncModal = function () {
+      if (!manualLineForm) return;
+      var kind = manualSelectedKind();
+      if (manualExistingFields) manualExistingFields.hidden = kind !== "existing";
+      if (manualCategoryField) manualCategoryField.hidden = kind !== "new";
+      if (manualProduct && kind !== "existing") manualProduct.value = "";
+    };
+    var manualOpen = function (row, isNew, trigger) {
+      if (!manualDialog || !manualLineForm || !row) return;
+      manualEditing = row;
+      var kind = manualKind(row);
+      var option = manualProductOption(row);
+      manualLineForm.reset();
+      var kinds = manualLineForm.querySelectorAll('input[name="manual_line_kind"]');
+      for (var i = 0; i < kinds.length; i++) kinds[i].checked = kinds[i].value === kind;
+      if (manualProduct) manualProduct.value = manualValue(row, "product_id");
+      if (manualName) manualName.value = manualValue(row, "name") || (option && option.value ? option.getAttribute("data-name") || "" : "");
+      if (manualCode) manualCode.value = manualValue(row, "item_code") || (option && option.value ? option.getAttribute("data-sku") || "" : "");
+      if (manualQty) manualQty.value = manualValue(row, "qty") || "1";
+      if (manualUnit) manualUnit.value = manualValue(row, "unit") || "";
+      if (manualPrice) manualPrice.value = manualValue(row, "price") || (option && option.value ? option.getAttribute("data-price") || "" : "");
+      if (manualTotal) manualTotal.value = manualValue(row, "line_total") || "";
+      if (manualCategory) manualCategory.value = manualValue(row, "category_id") || (option && option.value ? option.getAttribute("data-category") || "" : "");
+      if (manualNotes) manualNotes.value = manualValue(row, "notes") || "";
+      if (manualLineTitle) manualLineTitle.textContent = isNew ? "Agregar producto" : "Editar producto";
+      manualClearError();
+      manualSyncModal();
+      openDialog(manualDialog, trigger || document.activeElement);
+    };
+
+    var manualSaveLine = function () {
+      if (!manualEditing) return;
+      var kind = manualSelectedKind();
+      var productID = kind === "existing" && manualProduct ? manualProduct.value : "";
+      var option = manualProduct && manualProduct.selectedIndex >= 0 ? manualProduct.options[manualProduct.selectedIndex] : null;
+      var name = manualName ? manualName.value.trim() : "";
+      if (kind === "existing" && !productID) { manualShowError("Selecciona un producto del catálogo."); return; }
+      if (!name && option && option.value) name = option.getAttribute("data-name") || "";
+      if (!name) { manualShowError("Escribe el nombre del producto."); return; }
+      var qty = parseFloat(manualQty ? manualQty.value : "0");
+      var price = manualNum(manualPrice ? manualPrice.value : "");
+      if (!(qty > 0) || Math.floor(qty) !== qty) { manualShowError("La cantidad debe ser un entero mayor que cero."); return; }
+      if (price <= 0) { manualShowError("Indica un precio mayor que cero."); return; }
+      var total = manualTotal && manualTotal.value.trim() ? manualNum(manualTotal.value) : qty * price;
+      manualSet(manualEditing, "item_kind", kind);
+      manualSet(manualEditing, "product_id", productID);
+      manualSet(manualEditing, "name", name);
+      manualSet(manualEditing, "item_code", manualCode ? manualCode.value.trim() : "");
+      manualSet(manualEditing, "qty", String(qty));
+      manualSet(manualEditing, "unit", manualUnit ? manualUnit.value.trim() : "");
+      manualSet(manualEditing, "price", price.toFixed(2));
+      manualSet(manualEditing, "line_total", total.toFixed(2));
+      manualSet(manualEditing, "category_id", kind === "new" && manualCategory ? manualCategory.value : (option && option.value ? option.getAttribute("data-category") || "" : ""));
+      manualSet(manualEditing, "notes", manualNotes ? manualNotes.value.trim() : "");
+      closeDialog(manualDialog);
+      manualEditing = null;
+      manualRender();
+      manualUpdate();
+    };
+
+    var manualValidateRow = function (row) {
+      var kind = manualKind(row);
+      if (kind === "existing" && !manualValue(row, "product_id")) return "Selecciona el producto.";
+      if (!String(manualValue(row, "name") || "").trim()) return "Escribe el nombre.";
+      var qty = parseFloat(manualValue(row, "qty"));
+      if (!(qty > 0) || Math.floor(qty) !== qty) return "La cantidad debe ser entera y mayor que cero.";
+      if (manualNum(manualValue(row, "price")) <= 0) return "Indica un precio mayor que cero.";
+      return "";
+    };
+
+    var manualShowStepError = function (step, message) {
+      manualSteps.forEach(function (section, index) {
+        var error = section.querySelector("[data-step-error]");
+        if (error) error.textContent = index + 1 === step ? message : "";
+      });
+    };
+    var manualValidate = function (step) {
+      manualShowStepError(0, "");
+      if (step === 1) {
+        if (manualSelectedMode() === "existing" && (!manualSupplierSelect || !manualSupplierSelect.value)) {
+          manualShowStepError(1, "Selecciona un proveedor existente o elige «Proveedor nuevo».");
+          return false;
+        }
+        if (manualSelectedMode() === "new") {
+          var vendor = manualForm.querySelector('input[name="vendor"]');
+          if (!vendor || !vendor.value.trim()) {
+            manualShowStepError(1, "Escribe el nombre del proveedor nuevo.");
+            return false;
+          }
+        }
+      }
+      if (step === 2) {
+        var subtotal = manualForm.querySelector('input[name="subtotal"]');
+        var tax = manualForm.querySelector('input[name="tax"]');
+        var total = manualForm.querySelector('input[name="total"]');
+        if ((subtotal && subtotal.value && isNaN(manualNum(subtotal.value))) ||
+            (tax && tax.value && isNaN(manualNum(tax.value))) ||
+            (total && total.value && isNaN(manualNum(total.value)))) {
+          manualShowStepError(2, "Revisa los montos: deben ser números.");
+          return false;
+        }
+      }
+      if (step === 3) {
+        var active = manualRows().filter(function (row) { return !manualRowEmpty(row); });
+        if (!active.length) {
+          manualShowStepError(3, "Agrega al menos un producto.");
+          return false;
+        }
+        for (var i = 0; i < active.length; i++) {
+          var problem = manualValidateRow(active[i]);
+          if (problem) {
+            manualShowStepError(3, "Línea " + (i + 1) + ": " + problem);
+            manualOpen(active[i], false, null);
+            return false;
+          }
+        }
+      }
+      return true;
+    };
+
+    var manualUpdate = function () {
+      var active = manualRows().filter(function (row) { return !manualRowEmpty(row); });
+      if (manualSummary) {
+        while (manualSummary.firstChild) manualSummary.removeChild(manualSummary.firstChild);
+        var summary = [
+          ["Proveedor", manualSupplierLabel()],
+          ["Factura", manualInvoiceLabel()],
+          ["Fecha", manualDateLabel()],
+          ["Productos", String(active.length)],
+          ["Total estimado", manualMoney(manualTotalValue())]
+        ];
+        summary.forEach(function (item) {
+          var box = manualMake("div", "review-item");
+          box.appendChild(manualMake("span", "", item[0]));
+          box.appendChild(manualMake("strong", "", item[1]));
+          manualSummary.appendChild(box);
+        });
+      }
+      if (manualReviewLines) {
+        while (manualReviewLines.firstChild) manualReviewLines.removeChild(manualReviewLines.firstChild);
+        active.forEach(function (row) {
+          var option = manualProductOption(row);
+          var kind = manualKind(row);
+          var name = String(manualValue(row, "name") || "").trim() ||
+            (option && option.value ? option.getAttribute("data-name") : "") || "Producto";
+          var code = manualValue(row, "item_code") || (option && option.value ? option.getAttribute("data-sku") : "") || "—";
+          var qty = parseFloat(manualValue(row, "qty")) || 0;
+          var price = manualNum(manualValue(row, "price"));
+          var line = manualMake("div", "review-line");
+          var info = manualMake("div", "");
+          info.appendChild(manualMake("strong", "", code + " · " + name));
+          info.appendChild(manualMake("small", "", qty + " × " + manualMoney(price) + " · " + (kind === "new" ? "nuevo" : "catálogo")));
+          line.appendChild(info);
+          line.appendChild(manualMake("span", "review-line-total", manualMoney(manualNum(manualValue(row, "line_total")) || qty * price)));
+          manualReviewLines.appendChild(line);
+        });
+      }
+      if (manualWarning) {
+        if (!active.length) manualWarning.textContent = "Agrega al menos un producto antes de confirmar.";
+        else manualWarning.textContent = "";
+      }
+    };
+
+    var manualSetStep = function (step, focusHeading) {
+      manualCurrent = step;
+      manualSteps.forEach(function (section, index) {
+        section.classList.toggle("is-active", index + 1 === step);
+      });
+      manualTabs.forEach(function (tab) {
+        var target = parseInt(tab.getAttribute("data-goto"), 10);
+        tab.classList.toggle("is-current", target === step);
+        tab.classList.toggle("is-done", target < step);
+        tab.disabled = target > manualMax;
+        if (target === step) tab.setAttribute("aria-current", "step");
+        else tab.removeAttribute("aria-current");
+      });
+      if (manualStatus) manualStatus.textContent = "Paso " + step + " de " + manualSteps.length;
+      if (focusHeading) {
+        var heading = manualSteps[step - 1] ? manualSteps[step - 1].querySelector("h2") : null;
+        if (heading) { heading.setAttribute("tabindex", "-1"); heading.focus(); }
+      }
+      manualUpdate();
+    };
+
+    if (manualForm) manualForm.noValidate = true;
+
+    manualWizard.addEventListener("click", function (event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var next = target.closest("[data-next]");
+      if (next) {
+        if (manualValidate(manualCurrent)) {
+          var nextStep = Math.min(manualCurrent + 1, manualSteps.length);
+          manualMax = Math.max(manualMax, nextStep);
+          manualSetStep(nextStep, true);
+        }
+        return;
+      }
+      var prev = target.closest("[data-prev]");
+      if (prev) { manualSetStep(Math.max(1, manualCurrent - 1), true); return; }
+      var goto = target.closest("[data-goto]");
+      if (goto && !goto.disabled) { manualSetStep(parseInt(goto.getAttribute("data-goto"), 10), true); return; }
+      var addExisting = target.closest("[data-manual-add-existing]");
+      var addNew = target.closest("[data-manual-add-new]");
+      if (addExisting || addNew) {
+        var row = manualEnsureRow();
+        if (!row) return;
+        manualResetRow(row);
+        manualSet(row, "item_kind", addNew ? "new" : "existing");
+        manualOpen(row, true, addExisting || addNew);
+        return;
+      }
+      var chip = target.closest("[data-suggestion]");
+      if (chip) {
+        var chipRow = manualEnsureRow();
+        if (!chipRow) return;
+        manualResetRow(chipRow);
+        manualSet(chipRow, "item_kind", "existing");
+        manualSet(chipRow, "product_id", chip.getAttribute("data-product-id"));
+        manualSet(chipRow, "name", chip.getAttribute("data-name"));
+        manualSet(chipRow, "item_code", chip.getAttribute("data-code"));
+        manualSet(chipRow, "price", chip.getAttribute("data-price"));
+        manualOpen(chipRow, true, chip);
+      }
+    });
+
+    manualWizard.addEventListener("change", function (event) {
+      var target = event.target;
+      if (target && target.name === "supplier_mode") manualSyncSupplier();
+      if (target && target.name === "supplier_id") manualSyncSupplier();
+      manualUpdate();
+    });
+    manualWizard.addEventListener("input", function () { manualUpdate(); });
+
+    if (manualLineForm) {
+      manualLineForm.addEventListener("change", function (event) {
+        var target = event.target;
+        if (target && target.matches && target.matches("[data-manual-line-product]")) {
+          var option = target.selectedIndex >= 0 ? target.options[target.selectedIndex] : null;
+          if (option && option.value) {
+            if (manualName && !manualName.value.trim()) manualName.value = option.getAttribute("data-name") || "";
+            if (manualPrice && !manualPrice.value.trim()) manualPrice.value = option.getAttribute("data-price") || "";
+            if (manualCategory && !manualCategory.value) manualCategory.value = option.getAttribute("data-category") || "";
+          }
+        }
+        manualSyncModal();
+      });
+      manualLineForm.addEventListener("submit", function (event) { event.preventDefault(); manualSaveLine(); });
+    }
+    if (manualSave) manualSave.addEventListener("click", manualSaveLine);
+
+    if (manualForm) {
+      manualForm.addEventListener("submit", function (event) {
+        for (var step = 1; step <= 3; step++) {
+          if (!manualValidate(step)) {
+            manualSetStep(step, false);
+            event.preventDefault();
+            return;
+          }
+        }
+        var submit = manualForm.querySelector("[data-submit]");
+        if (submit) {
+          submit.setAttribute("aria-busy", "true");
+          submit.textContent = "Guardando…";
+        }
+      });
+    }
+
+    manualSyncSupplier();
+    manualRender();
+    manualSetStep(manualCurrent, false);
   }
 
   // Cerrar avisos flash.

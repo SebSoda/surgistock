@@ -1,0 +1,89 @@
+{{define "content"}}
+<div class="page page-tight">
+  <div class="page-head tight">
+    <div>
+      <h1>Proveedores</h1>
+      <p class="muted small">Directorio alimentado por las facturas de compra. Abre un proveedor para ver sus facturas y los productos que le compras.</p>
+    </div>
+    {{if .User.CanWriteReceipts}}
+    <div class="page-actions">
+      <button class="btn btn-primary btn-sm" type="button" data-dialog-open="#supplier-modal">+ Nuevo proveedor</button>
+    </div>
+    {{end}}
+  </div>
+
+  {{if .OpenModal}}<div class="flash flash-err" role="alert">No se pudo guardar el proveedor. Revisa los datos marcados.</div>{{end}}
+
+  {{if .Suppliers}}
+  <section class="card card-tight table-card">
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead>
+          <tr>
+            <th>Proveedor</th>
+            <th>RIF</th>
+            <th>Contacto</th>
+            <th class="right">Facturas</th>
+            <th class="right">Productos</th>
+            <th>Última factura</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Suppliers}}
+          <tr>
+            <td><a class="strong" href="/proveedores/{{.ID}}">{{.Name}}</a></td>
+            <td class="mono small">{{if .TaxID}}{{.TaxID}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td class="small">{{if .Contact}}{{.Contact}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td class="right mono">{{.InvoiceCount}}</td>
+            <td class="right mono">{{.ProductCount}}</td>
+            <td class="small">{{if .LastInvoiceAt}}{{date .LastInvoiceAt}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td class="cell-actions"><a class="link" href="/proveedores/{{.ID}}">Ver →</a></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{else}}
+  <section class="card empty">
+    <p><strong>Aún no hay proveedores.</strong></p>
+    <p class="muted small">Se guardan automáticamente al confirmar una factura de compra o al registrarla en modo manual.</p>
+    {{if .User.CanWriteReceipts}}<button class="btn btn-primary btn-sm" type="button" data-dialog-open="#supplier-modal">Registrar el primero</button>{{end}}
+  </section>
+  {{end}}
+</div>
+
+{{if .User.CanWriteReceipts}}
+<dialog class="modal modal-md" id="supplier-modal" data-dialog {{if .OpenModal}}data-dialog-autopen{{end}} aria-labelledby="supplier-modal-title">
+  <form method="post" action="/proveedores" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="supplier-modal-title">Nuevo proveedor</h2>
+        <p>Estos datos se reutilizan en las próximas facturas y en el modo manual.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      {{with .Errors.general}}<div class="flash flash-err" role="alert">{{.}}</div>{{end}}
+      <label class="field"><span>Nombre <b class="req">*</b></span>
+        <input name="name" value="{{.Form.Name}}" maxlength="160" required placeholder="Ej. Distribuidora Quirúrgica C.A.">
+        {{with .Errors.name}}<em class="field-error">{{.}}</em>{{end}}
+      </label>
+      <label class="field"><span>RIF / CIF / NIT</span>
+        <input name="tax_id" value="{{.Form.TaxID}}" maxlength="60" placeholder="J-12345678-9">
+        {{with .Errors.tax_id}}<em class="field-error">{{.}}</em>{{end}}
+      </label>
+      <label class="field"><span>Contacto</span>
+        <input name="contact" value="{{.Form.Contact}}" maxlength="240" placeholder="Teléfono, correo o dirección">
+        {{with .Errors.contact}}<em class="field-error">{{.}}</em>{{end}}
+      </label>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Guardar proveedor</button>
+    </footer>
+  </form>
+</dialog>
+{{end}}
+{{end}}

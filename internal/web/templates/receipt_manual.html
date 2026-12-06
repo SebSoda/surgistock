@@ -1,0 +1,317 @@
+{{define "content"}}
+{{$form := .Form}}
+<div class="page page-tight">
+  <div class="page-head tight no-print">
+    <div>
+      <a class="link back" href="/importaciones">← Importaciones</a>
+      <h1>Importación manual</h1>
+      <p class="muted small">Registra la factura de compra paso a paso, sin depender de Gemini.</p>
+    </div>
+  </div>
+
+  <nav class="mode-switch" aria-label="Modo de importación">
+    <a class="mode-option" href="/importaciones/nuevo">
+      <strong>Con IA</strong>
+      <small>Sube fotos y deja que Gemini extraiga los datos.</small>
+    </a>
+    <a class="mode-option active" href="/importaciones/manual" aria-current="page">
+      <strong>Manual</strong>
+      <small>Escribe el proveedor, la factura y los productos paso a paso.</small>
+    </a>
+  </nav>
+
+  {{if .Error}}<div class="flash flash-err" role="alert">{{.Error}}</div>{{end}}
+
+  <div class="wizard" data-manual-wizard data-start-step="{{.Step}}">
+    <nav class="wizard-progress js-block" aria-label="Pasos de la importación manual">
+      <ol>
+        <li><button type="button" class="wizard-tab" data-goto="1"><span class="wizard-number">1</span><span>Proveedor</span></button></li>
+        <li><button type="button" class="wizard-tab" data-goto="2"><span class="wizard-number">2</span><span>Factura</span></button></li>
+        <li><button type="button" class="wizard-tab" data-goto="3"><span class="wizard-number">3</span><span>Productos</span></button></li>
+        <li><button type="button" class="wizard-tab" data-goto="4"><span class="wizard-number">4</span><span>Revisión</span></button></li>
+      </ol>
+      <p class="wizard-status" data-wizard-status aria-live="polite">Paso {{.Step}} de 4</p>
+    </nav>
+
+    <form method="post" action="/importaciones/manual" class="stack" data-manual-form>
+      <section class="wizard-step {{if eq .Step 1}}is-active{{end}}" data-step="1" aria-labelledby="manual-step-1">
+        <div class="card card-tight">
+          <div class="step-head">
+            <span class="step-badge">1</span>
+            <div>
+              <h2 id="manual-step-1">¿A quién le compraste?</h2>
+              <p class="muted small">Elige un proveedor que ya tengas registrado o crea uno nuevo. Se guardará en el directorio al confirmar la factura.</p>
+            </div>
+          </div>
+
+          <div class="choice-grid two">
+            <label class="choice">
+              <input type="radio" name="supplier_mode" value="existing" {{if or (eq $form.SupplierMode "") (eq $form.SupplierMode "existing")}}checked{{end}}>
+              <span><strong>Proveedor existente</strong><small>Ya aparece en tus facturas anteriores.</small></span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="supplier_mode" value="new" {{if eq $form.SupplierMode "new"}}checked{{end}}>
+              <span><strong>Proveedor nuevo</strong><small>Escribe sus datos para agregarlo al directorio.</small></span>
+            </label>
+          </div>
+
+          <div class="stack" data-supplier-existing>
+            <label class="field">
+              <span>Proveedor</span>
+              <select name="supplier_id">
+                <option value="">— Seleccionar proveedor —</option>
+                {{range .Suppliers}}<option value="{{.ID}}" {{if eq .ID $form.SupplierID}}selected{{end}}>{{.Name}}{{if .TaxID}} · {{.TaxID}}{{end}}</option>{{end}}
+              </select>
+            </label>
+            <p class="hint">Si no aparece, elige «Proveedor nuevo» y escribe sus datos.</p>
+          </div>
+
+          <div class="stack" data-supplier-new>
+            <div class="field-row">
+              <label class="field">
+                <span>Nombre del proveedor <b class="req">*</b></span>
+                <input name="vendor" value="{{$form.Vendor}}" maxlength="160" placeholder="Ej. Distribuidora Quirúrgica C.A.">
+              </label>
+              <label class="field">
+                <span>RIF / CIF / NIT</span>
+                <input name="vendor_tax_id" value="{{$form.VendorTaxID}}" maxlength="60" placeholder="J-12345678-9">
+              </label>
+            </div>
+            <label class="field">
+              <span>Contacto</span>
+              <input name="vendor_contact" value="{{$form.VendorContact}}" maxlength="240" placeholder="Teléfono, correo o dirección">
+            </label>
+          </div>
+        </div>
+        <div class="step-error" data-step-error role="alert"></div>
+        <div class="wizard-actions js-block">
+          <span></span>
+          <button class="btn btn-primary" type="button" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <section class="wizard-step {{if eq .Step 2}}is-active{{end}}" data-step="2" aria-labelledby="manual-step-2">
+        <div class="card card-tight">
+          <div class="step-head">
+            <span class="step-badge">2</span>
+            <div>
+              <h2 id="manual-step-2">Datos de la factura</h2>
+              <p class="muted small">Registra los montos en dólares. Si la factura está en otra moneda, conviértela antes de guardarla.</p>
+            </div>
+          </div>
+
+          <div class="dense-grid">
+            <label class="field span-3"><span>N.º de factura</span>
+              <input name="invoice_number" value="{{$form.InvoiceNumber}}" maxlength="80" placeholder="F-000123"></label>
+            <label class="field span-3"><span>Fecha de la factura</span>
+              <input type="date" name="receipt_date" value="{{$form.ReceiptDate}}"></label>
+            <label class="field span-2"><span>Subtotal USD</span>
+              <input name="subtotal" value="{{$form.Subtotal}}" inputmode="decimal" placeholder="0.00"></label>
+            <label class="field span-2"><span>Impuesto USD</span>
+              <input name="tax" value="{{$form.Tax}}" inputmode="decimal" placeholder="0.00"></label>
+            <label class="field span-2"><span>Total USD</span>
+              <input name="total" value="{{$form.Total}}" inputmode="decimal" placeholder="0.00"></label>
+            <label class="field span-6"><span>Notas de la factura</span>
+              <input name="notes" value="{{$form.Notes}}" maxlength="600" placeholder="Orden de compra, condiciones, observaciones…"></label>
+          </div>
+          <p class="hint">La moneda de trabajo es USD. Los precios de los productos también se guardan en USD.</p>
+        </div>
+        <div class="step-error" data-step-error role="alert"></div>
+        <div class="wizard-actions js-block">
+          <button class="btn btn-soft" type="button" data-prev>← Anterior</button>
+          <button class="btn btn-primary" type="button" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <section class="wizard-step {{if eq .Step 3}}is-active{{end}}" data-step="3" aria-labelledby="manual-step-3">
+        <div class="card card-tight">
+          <div class="card-head">
+            <div class="step-head">
+              <span class="step-badge">3</span>
+              <div>
+                <h2 id="manual-step-3">Productos de la factura</h2>
+                <p class="muted small">Agrega productos del catálogo o crea productos nuevos. Los códigos y precios del proveedor se guardan para futuras facturas.</p>
+              </div>
+            </div>
+            <div class="page-actions js-only">
+              <button class="btn btn-soft btn-sm" type="button" data-manual-add-new>+ Producto nuevo</button>
+              <button class="btn btn-primary btn-sm" type="button" data-manual-add-existing>+ Producto del catálogo</button>
+            </div>
+          </div>
+
+          <div class="suggestion-panel js-block" data-supplier-suggestions>
+            <div class="suggestion-head">
+              <strong>Ya comprados a este proveedor</strong>
+              <span class="muted small">Toca uno para agregarlo con su código y último precio.</span>
+            </div>
+            <div class="suggestion-list">
+              {{range .SupplierRefs}}
+              <button class="suggestion-chip" type="button" data-suggestion
+                      data-product-id="{{.ProductID}}" data-supplier-id="{{.SupplierID}}"
+                      data-name="{{.ProductName}}" data-sku="{{.ProductSKU}}"
+                      data-code="{{.Ref}}" data-price="{{if .PriceUSDCents}}{{moneyPtr .PriceUSDCents}}{{end}}">
+                <span class="sku">{{.ProductSKU}}</span>
+                <span>{{.ProductName}}</span>
+                {{if .Ref}}<small class="mono">{{.Ref}}</small>{{end}}
+              </button>
+              {{end}}
+            </div>
+            <p class="muted small" data-suggestions-empty hidden>Selecciona un proveedor existente para ver sus productos habituales.</p>
+          </div>
+
+          <div class="line-list" data-manual-line-list></div>
+          <div class="line-empty js-block" data-manual-line-empty>
+            <strong>Aún no hay productos.</strong>
+            <p class="muted small">Agrega un producto del catálogo o crea uno nuevo con su nombre, cantidad y precio.</p>
+          </div>
+
+          <p class="hint no-js-only">Completa al menos una fila. Si eliges «Producto existente», selecciona el producto; si eliges «Producto nuevo», escribe el nombre y la categoría.</p>
+
+          <div class="table-scroll no-js-only">
+            <table class="table compact" data-manual-lines>
+              <thead>
+                <tr>
+                  <th style="width:110px">Tipo</th>
+                  <th style="width:24%">Producto</th>
+                  <th>Nombre nuevo</th>
+                  <th style="width:100px">Código</th>
+                  <th style="width:64px">Cant.</th>
+                  <th style="width:70px">Unidad</th>
+                  <th style="width:92px">Precio</th>
+                  <th style="width:92px">Total</th>
+                  <th style="width:150px">Categoría</th>
+                  <th>Notas</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{range $row := .Rows}}
+                <tr data-manual-row>
+                  <td>
+                    <select name="item_kind" data-manual-kind>
+                      <option value="existing" {{if eq $row.Kind "existing"}}selected{{end}}>Existente</option>
+                      <option value="new" {{if eq $row.Kind "new"}}selected{{end}}>Nuevo</option>
+                    </select>
+                  </td>
+                  <td>
+                    <select name="product_id" data-manual-product>
+                      <option value="">— Seleccionar —</option>
+                      {{range $.Products}}<option value="{{.ID}}" data-name="{{.Name}}" data-sku="{{.SKU}}" data-price="{{if .PriceUSDCents}}{{moneyPtr .PriceUSDCents}}{{end}}" data-category="{{.CategoryID}}" {{if eq .ID $row.ProductID}}selected{{end}}>{{.SKU}} · {{.Name}}</option>{{end}}
+                    </select>
+                  </td>
+                  <td><input name="name" value="{{$row.Name}}" maxlength="200" placeholder="Producto nuevo"></td>
+                  <td><input name="item_code" value="{{$row.ItemCode}}" maxlength="80" placeholder="código"></td>
+                  <td><input type="number" name="qty" value="{{$row.Quantity}}" min="1" step="1"></td>
+                  <td><input name="unit" value="{{$row.Unit}}" maxlength="30" placeholder="und"></td>
+                  <td><input name="price" value="{{$row.Price}}" inputmode="decimal" placeholder="0.00"></td>
+                  <td><input name="line_total" value="{{$row.LineTotal}}" inputmode="decimal" placeholder="0.00"></td>
+                  <td>
+                    <select name="category_id">
+                      <option value="">General</option>
+                      {{range $.Categories}}<option value="{{.ID}}" {{if eq .ID $row.CategoryID}}selected{{end}}>{{.Label}}</option>{{end}}
+                    </select>
+                  </td>
+                  <td><input name="notes" value="{{$row.Notes}}" maxlength="240" placeholder="notas"></td>
+                </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="step-error" data-step-error role="alert"></div>
+        <div class="wizard-actions js-block">
+          <button class="btn btn-soft" type="button" data-prev>← Anterior</button>
+          <button class="btn btn-primary" type="button" data-next>Continuar →</button>
+        </div>
+      </section>
+
+      <section class="wizard-step {{if eq .Step 4}}is-active{{end}}" data-step="4" aria-labelledby="manual-step-4">
+        <div class="card card-tight">
+          <div class="step-head">
+            <span class="step-badge">4</span>
+            <div>
+              <h2 id="manual-step-4">Revisión de la factura</h2>
+              <p class="muted small">Comprueba el proveedor, la factura y los productos antes de confirmar.</p>
+            </div>
+          </div>
+          <div class="review-summary" data-manual-review-summary></div>
+          <div class="review-lines" data-manual-review-lines></div>
+          <div class="step-error" data-manual-review-warning role="alert"></div>
+          <p class="hint">Al confirmar se crean los productos nuevos, se vinculan los existentes y se suma el stock. Si algo falla, la factura queda pendiente para corregirla.</p>
+        </div>
+        <div class="wizard-actions">
+          <button class="btn btn-soft js-only" type="button" data-prev>← Anterior</button>
+          <span></span>
+          <div class="page-actions">
+            <a class="btn btn-ghost" href="/importaciones">Cancelar</a>
+            <button class="btn btn-soft" type="submit" name="action" value="save">Guardar para revisar</button>
+            <button class="btn btn-primary" type="submit" name="action" value="confirm" data-submit>Confirmar y sumar stock</button>
+          </div>
+        </div>
+      </section>
+    </form>
+  </div>
+</div>
+
+<dialog class="modal modal-lg" id="manual-line-modal" data-dialog aria-labelledby="manual-line-title">
+  <form class="modal-form" data-manual-line-form novalidate>
+    <header class="modal-head">
+      <div>
+        <h2 id="manual-line-title" data-manual-line-title>Agregar producto</h2>
+        <p>Completa los datos de la línea. Los campos con * son obligatorios.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      <div class="segmented" role="group" aria-label="Tipo de producto">
+        <label><input type="radio" name="manual_line_kind" value="existing" checked> Producto existente</label>
+        <label><input type="radio" name="manual_line_kind" value="new"> Producto nuevo</label>
+      </div>
+
+      <div class="stack" data-manual-existing-fields>
+        <label class="field"><span>Producto <b class="req">*</b></span>
+          <select data-manual-line-product>
+            <option value="">— Seleccionar producto —</option>
+            {{range .Products}}<option value="{{.ID}}" data-name="{{.Name}}" data-sku="{{.SKU}}" data-price="{{if .PriceUSDCents}}{{moneyPtr .PriceUSDCents}}{{end}}" data-category="{{.CategoryID}}">{{.SKU}} · {{.Name}}</option>{{end}}
+          </select>
+        </label>
+      </div>
+
+      <label class="field"><span>Nombre <b class="req">*</b></span>
+        <input data-manual-line-name maxlength="200" placeholder="Nombre del producto">
+      </label>
+
+      <div class="field-row">
+        <label class="field"><span>Código del proveedor</span>
+          <input data-manual-line-code maxlength="80" placeholder="código"></label>
+        <label class="field"><span>Cantidad</span>
+          <input type="number" data-manual-line-qty min="1" step="1" value="1"></label>
+        <label class="field"><span>Unidad</span>
+          <input data-manual-line-unit maxlength="30" placeholder="und"></label>
+      </div>
+
+      <div class="field-row">
+        <label class="field"><span>Precio USD</span>
+          <input data-manual-line-price inputmode="decimal" placeholder="0.00"></label>
+        <label class="field"><span>Total USD</span>
+          <input data-manual-line-total inputmode="decimal" placeholder="0.00"></label>
+      </div>
+
+      <label class="field" data-manual-category-field><span>Categoría del producto nuevo</span>
+        <select data-manual-line-category>
+          <option value="">General</option>
+          {{range .Categories}}<option value="{{.ID}}">{{.Label}}</option>{{end}}
+        </select>
+      </label>
+
+      <label class="field"><span>Notas</span>
+        <input data-manual-line-notes maxlength="240" placeholder="marca, modelo, presentación…"></label>
+
+      <div class="flash flash-err" data-manual-line-error role="alert" hidden></div>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="button" data-manual-line-save>Guardar línea</button>
+    </footer>
+  </form>
+</dialog>
+{{end}}

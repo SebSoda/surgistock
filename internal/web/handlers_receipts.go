@@ -24,8 +24,11 @@ type receiptsPage struct {
 
 type receiptFormPage struct {
 	baseData
-	HasKey    bool
-	MaxImages int
+	HasKey     bool
+	MaxImages  int
+	Prompt     string
+	PastedJSON string
+	PasteError string
 }
 
 type receiptDetailPage struct {
@@ -37,6 +40,7 @@ type receiptDetailPage struct {
 	Categories []service.CategoryOption
 	Products   []domain.Product
 	HasKey     bool
+	Prompt     string
 }
 
 // receipts — GET /importaciones — bandeja de importaciones.
@@ -61,7 +65,20 @@ func (s *Server) receiptNew(w http.ResponseWriter, r *http.Request) {
 		baseData:  s.base(ctx, r, "Importar recibo", "imports"),
 		HasKey:    s.svc.HasGeminiKey(ctx),
 		MaxImages: service.MaxImagesPerImport,
+		Prompt:    service.ReceiptPrompt(),
 	}, http.StatusOK)
+}
+
+func (s *Server) renderReceiptForm(w http.ResponseWriter, r *http.Request, pasted, message string) {
+	ctx := r.Context()
+	s.render(w, r, "receipt_form.html", receiptFormPage{
+		baseData:   s.base(ctx, r, "Importar recibo", "imports"),
+		HasKey:     s.svc.HasGeminiKey(ctx),
+		MaxImages:  service.MaxImagesPerImport,
+		Prompt:     service.ReceiptPrompt(),
+		PastedJSON: pasted,
+		PasteError: message,
+	}, http.StatusUnprocessableEntity)
 }
 
 // receiptCreate — POST /importaciones — guarda las fotos, registra la
@@ -202,6 +219,7 @@ func (s *Server) receiptDetail(w http.ResponseWriter, r *http.Request) {
 		Categories: categories,
 		Products:   products,
 		HasKey:     s.svc.HasGeminiKey(ctx),
+		Prompt:     service.ReceiptPrompt(),
 	}
 	if imp.Status == "pendiente" && !imp.Processing() {
 		matched, err := s.svc.MatchReceiptItems(ctx, imp, items)
@@ -430,6 +448,7 @@ func (s *Server) receiptHeader(w http.ResponseWriter, r *http.Request) {
 // receiptHeaderFromForm lee la cabecera editable de la factura digitalizada.
 func (s *Server) receiptHeaderFromForm(r *http.Request) (service.ReceiptHeaderInput, error) {
 	header := service.ReceiptHeaderInput{
+		SupplierID:    formString(r, "supplier_id"),
 		Vendor:        formString(r, "vendor"),
 		VendorTaxID:   formString(r, "vendor_tax_id"),
 		VendorContact: formString(r, "vendor_contact"),

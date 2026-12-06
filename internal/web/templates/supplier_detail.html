@@ -1,0 +1,118 @@
+{{define "content"}}
+<div class="page page-tight">
+  <div class="page-head tight">
+    <div>
+      <a class="link back" href="/proveedores">← Proveedores</a>
+      <h1>{{.Supplier.Name}}</h1>
+      <p class="muted small">
+        {{if .Supplier.TaxID}}RIF {{.Supplier.TaxID}}{{else}}Sin RIF registrado{{end}}
+        {{if .Supplier.Contact}} · {{.Supplier.Contact}}{{end}}
+      </p>
+    </div>
+    {{if .User.CanWriteReceipts}}
+    <div class="page-actions">
+      <button class="btn btn-soft btn-sm" type="button" data-dialog-open="#supplier-edit-modal">Editar proveedor</button>
+    </div>
+    {{end}}
+  </div>
+
+  {{if .OpenModal}}<div class="flash flash-err" role="alert">No se pudo guardar el proveedor. Revisa los datos marcados.</div>{{end}}
+
+  <div class="review-summary">
+    <div class="review-item"><span>Facturas</span><strong>{{len .Invoices}}</strong></div>
+    <div class="review-item"><span>Productos en común</span><strong>{{len .Products}}</strong></div>
+    <div class="review-item"><span>Alta en el directorio</span><strong>{{date .Supplier.CreatedAt}}</strong></div>
+  </div>
+
+  <section class="card card-tight table-card">
+    <div class="card-head padded">
+      <h2 class="card-title">Facturas registradas</h2>
+      <span class="muted small">Compras asociadas a este proveedor</span>
+    </div>
+    {{if .Invoices}}
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead><tr><th>Factura</th><th>Fecha</th><th>Moneda</th><th class="right">Total USD</th><th class="center">Ítems</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          {{range .Invoices}}
+          <tr>
+            <td class="mono">{{if .InvoiceNumber}}{{.InvoiceNumber}}{{else}}{{.ID}}{{end}}</td>
+            <td>{{if .ReceiptDate}}{{date .ReceiptDate}}{{else}}<span class="muted small">{{datetime .CreatedAt}}</span>{{end}}</td>
+            <td class="small">{{.Currency}}</td>
+            <td class="right mono">{{if .TotalUSDCents}}${{usd .TotalUSDCents}}{{else}}—{{end}}</td>
+            <td class="center mono">{{.ProductCount}}</td>
+            <td><span class="tag import-status status-{{.Status}}">{{.Status}}</span></td>
+            <td class="cell-actions"><a class="link" href="/importaciones/{{.ID}}">Abrir</a></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="muted small padded">Todavía no hay facturas asociadas.</p>
+    {{end}}
+  </section>
+
+  <section class="card card-tight table-card">
+    <div class="card-head padded">
+      <h2 class="card-title">Productos en común</h2>
+      <span class="muted small">Código del proveedor y último precio de compra</span>
+    </div>
+    {{if .Products}}
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead><tr><th>Código</th><th>Producto</th><th>Código proveedor</th><th class="right">Último precio</th><th>Última compra</th><th class="right">Facturas</th><th class="right">Stock</th></tr></thead>
+        <tbody>
+          {{range .Products}}
+          <tr>
+            <td class="nowrap"><a class="sku" href="/productos/{{.ProductID}}">{{.SKU}}</a></td>
+            <td>{{.Name}}<div class="small muted">{{.CategoryName}}</div></td>
+            <td class="mono small">{{if .SupplierRef}}{{.SupplierRef}}{{else}}—{{end}}</td>
+            <td class="right mono">{{if .LastPriceUSDCents}}${{usd .LastPriceUSDCents}}{{else}}—{{end}}</td>
+            <td class="small">{{if .LastPurchaseAt}}{{date .LastPurchaseAt}}{{else}}—{{end}}</td>
+            <td class="right mono">{{.InvoiceCount}}</td>
+            <td class="right mono">{{.Stock}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="muted small padded">Aún no hay productos vinculados a este proveedor.</p>
+    {{end}}
+  </section>
+</div>
+
+{{if .User.CanWriteReceipts}}
+<dialog class="modal modal-md" id="supplier-edit-modal" data-dialog {{if .OpenModal}}data-dialog-autopen{{end}} aria-labelledby="supplier-edit-title">
+  <form method="post" action="/proveedores/{{.Supplier.ID}}" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="supplier-edit-title">Editar proveedor</h2>
+        <p>Los cambios se usan en las próximas facturas y en el buscador del modo manual.</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      {{with .Errors.general}}<div class="flash flash-err" role="alert">{{.}}</div>{{end}}
+      <label class="field"><span>Nombre <b class="req">*</b></span>
+        <input name="name" value="{{.Form.Name}}" maxlength="160" required>
+        {{with .Errors.name}}<em class="field-error">{{.}}</em>{{end}}
+      </label>
+      <label class="field"><span>RIF / CIF / NIT</span>
+        <input name="tax_id" value="{{.Form.TaxID}}" maxlength="60">
+        {{with .Errors.tax_id}}<em class="field-error">{{.}}</em>{{end}}
+      </label>
+      <label class="field"><span>Contacto</span>
+        <input name="contact" value="{{.Form.Contact}}" maxlength="240">
+        {{with .Errors.contact}}<em class="field-error">{{.}}</em>{{end}}
+      </label>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Guardar cambios</button>
+    </footer>
+  </form>
+</dialog>
+{{end}}
+{{end}}

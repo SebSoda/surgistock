@@ -131,6 +131,7 @@ type ReceiptImport struct {
 	Stage              string // queued | requesting | retrying | parsing | done
 	Progress           int    // 0..100
 	ActiveModel        string // modelo que se está probando ahora mismo
+	SupplierID         string
 	Vendor             string
 	VendorTaxID        string
 	VendorContact      string
@@ -198,8 +199,41 @@ type ProductSupplierRef struct {
 	ProductID     string
 	SupplierID    string
 	SupplierName  string
+	ProductSKU    string
+	ProductName   string
 	Ref           string
 	PriceUSDCents *int64
+}
+
+// Supplier es un proveedor del directorio, creado al registrar sus facturas.
+type Supplier struct {
+	ID        string
+	Name      string
+	TaxID     string
+	Contact   string
+	CreatedAt time.Time
+}
+
+// SupplierSummary agrega los conteos que se muestran en el listado.
+type SupplierSummary struct {
+	Supplier
+	InvoiceCount  int
+	ProductCount  int
+	LastInvoiceAt *time.Time
+}
+
+// SupplierProduct es un producto comprado a un proveedor, con el código que
+// usa ese proveedor y el último precio de compra conocido.
+type SupplierProduct struct {
+	ProductID         string
+	SKU               string
+	Name              string
+	CategoryName      string
+	SupplierRef       string
+	LastPriceUSDCents *int64
+	LastPurchaseAt    *time.Time
+	InvoiceCount      int
+	Stock             int
 }
 
 // ReceiptImportItem es un producto depurado por Gemini dentro de una importación.

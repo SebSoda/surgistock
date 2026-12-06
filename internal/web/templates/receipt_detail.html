@@ -10,6 +10,7 @@
       </h1>
       <p class="meta-line">
         <span class="mono small">{{$imp.ID}}</span>
+        {{if $imp.SupplierID}} · <a class="link" href="/proveedores/{{$imp.SupplierID}}">Ver proveedor</a>{{end}}
         {{if $imp.ReceiptDate}} · {{date $imp.ReceiptDate}}{{end}}
         {{if $imp.EditedAt}} · editada {{datetime $imp.EditedAt}}{{end}}
         {{if $imp.Model}} · <span class="tag tag-lot">Analizado con {{$imp.Model}}</span>{{end}}
@@ -59,6 +60,32 @@
     </div>
     <p class="error-text small">{{$imp.ErrorMessage}}</p>
     <p class="muted small">Revisa tu API key en <a class="link" href="/ajustes">Ajustes</a> si el problema persiste.</p>
+
+    {{if .User.CanWriteReceipts}}
+    <details class="paste-panel" {{if $imp.ErrorMessage}}open{{end}}>
+      <summary>Pegar la respuesta del chat</summary>
+      <div class="stack" style="margin-top:10px">
+        <p class="hint tight">Copia el prompt, envíalo con la foto del recibo a tu chat de confianza y pega aquí la respuesta JSON. Esta importación conservará sus fotos.</p>
+        <label class="field">
+          <span>Prompt para copiar</span>
+          <textarea id="receipt-prompt-{{$imp.ID}}" rows="6" readonly>{{.Prompt}}</textarea>
+        </label>
+        <div class="form-actions left">
+          <button class="btn btn-soft btn-sm" type="button" data-copy-target="#receipt-prompt-{{$imp.ID}}">Copiar prompt</button>
+          <span class="muted small" data-copy-status aria-live="polite"></span>
+        </div>
+        <form method="post" action="/importaciones/{{$imp.ID}}/pegar" class="stack">
+          <label class="field">
+            <span>Respuesta JSON del chat</span>
+            <textarea name="raw_response" rows="8" required placeholder='{"vendor":"...","items":[...]}'></textarea>
+          </label>
+          <div class="form-actions left">
+            <button class="btn btn-primary btn-sm" type="submit">Aplicar respuesta</button>
+          </div>
+        </form>
+      </div>
+    </details>
+    {{end}}
   </section>
   {{end}}
 

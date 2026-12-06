@@ -3,11 +3,121 @@ package service
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
 	"surgistock/internal/domain"
+	"surgistock/internal/store"
 )
+
+// Suppliers devuelve el directorio con facturas y productos contados.
+func (s *Service) Suppliers(ctx context.Context) ([]domain.SupplierSummary, error) {
+	return s.st.ListSuppliers(ctx)
+}
+
+// Supplier carga un proveedor del directorio.
+func (s *Service) Supplier(ctx context.Context, id string) (domain.Supplier, error) {
+	sup, err := s.st.GetSupplier(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return domain.Supplier{}, domain.ErrNotFound
+	}
+	return sup, err
+}
+
+// SupplierProducts devuelve los productos comprados a un proveedor.
+func (s *Service) SupplierProducts(ctx context.Context, supplierID string) ([]domain.SupplierProduct, error) {
+	return s.st.ListSupplierProducts(ctx, supplierID)
+}
+
+// CreateSupplier crea un proveedor desde el directorio.
+func (s *Service) CreateSupplier(ctx context.Context, name, taxID, contact string) (domain.Supplier, error) {
+	name, taxID, contact, err := validateSupplier(name, taxID, contact)
+	if err != nil {
+		return domain.Supplier{}, err
+	}
+	if _, err := s.st.SupplierByName(ctx, name); err == nil {
+		return domain.Supplier{}, FieldErrors{"name": "Ya existe un proveedor con ese nombre."}
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return domain.Supplier{}, err
+	}
+	sup := domain.Supplier{
+		ID:        domain.NewID("sup"),
+		Name:      name,
+		TaxID:     taxID,
+		Contact:   contact,
+		CreatedAt: nowUTC(),
+	}
+	if err := s.st.CreateSupplier(ctx, sup); err != nil {
+		return domain.Supplier{}, err
+	}
+	if err := s.auditRow(ctx, "supplier", sup.ID, "create", nil, map[string]string{
+		"name": name, "tax_id": taxID,
+	}); err != nil {
+		return sup, err
+	}
+	s.log.Info("proveedor creado desde el directorio", "proveedor", sup.ID, "nombre", name)
+	return sup, nil
+}
+
+// UpdateSupplier actualiza nombre, RIF y contacto del proveedor.
+func (s *Service) UpdateSupplier(ctx context.Context, id, name, taxID, contact string) (domain.Supplier, error) {
+	name, taxID, contact, err := validateSupplier(name, taxID, contact)
+	if err != nil {
+		return domain.Supplier{}, err
+	}
+	current, err := s.Supplier(ctx, id)
+	if err != nil {
+		return domain.Supplier{}, err
+	}
+	other, err := s.st.SupplierByName(ctx, name)
+	if err == nil && other.ID != id {
+		return domain.Supplier{}, FieldErrors{"name": "Ya existe otro proveedor con ese nombre."}
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return domain.Supplier{}, err
+	}
+	updated := current
+	updated.Name = name
+	updated.TaxID = taxID
+	updated.Contact = contact
+	if err := s.st.UpdateSupplier(ctx, updated); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return domain.Supplier{}, domain.ErrNotFound
+		}
+		return domain.Supplier{}, err
+	}
+	if err := s.auditRow(ctx, "supplier", id, "update",
+		map[string]string{"name": current.Name, "tax_id": current.TaxID, "contact": current.Contact},
+		map[string]string{"name": updated.Name, "tax_id": updated.TaxID, "contact": updated.Contact}); err != nil {
+		return updated, err
+	}
+	s.log.Info("proveedor actualizado", "proveedor", id, "nombre", name)
+	return updated, nil
+}
+
+func validateSupplier(name, taxID, contact string) (string, string, string, error) {
+	name = strings.TrimSpace(name)
+	taxID = strings.TrimSpace(taxID)
+	contact = strings.TrimSpace(contact)
+	errs := FieldErrors{}
+	if name == "" {
+		errs["name"] = "El nombre del proveedor es obligatorio."
+	}
+	if len(name) > 160 {
+		errs["name"] = "El nombre no puede superar 160 caracteres."
+	}
+	if len(taxID) > 60 {
+		errs["tax_id"] = "El RIF no puede superar 60 caracteres."
+	}
+	if len(contact) > 240 {
+		errs["contact"] = "El contacto no puede superar 240 caracteres."
+	}
+	if len(errs) > 0 {
+		return name, taxID, contact, errs
+	}
+	return name, taxID, contact, nil
+}
 
 // EnsureSupplier devuelve el proveedor con ese nombre (sin distinguir
 // mayúsculas) o lo crea si aún no existe. Completa tax_id/contact si el

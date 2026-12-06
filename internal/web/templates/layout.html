@@ -41,6 +41,10 @@
         <span class="nav-label">Importaciones</span>
         {{if gt .PendingImports 0}}<span class="nav-badge">{{.PendingImports}}</span>{{end}}
       </a>
+      <a class="nav-item {{if eq .Active "suppliers"}}active{{end}}" href="/proveedores">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg></span>
+        <span class="nav-label">Proveedores</span>
+      </a>
       {{end}}
       {{if .User.CanWriteInventory}}
       <a class="nav-item {{if eq .Active "create"}}active{{end}}" href="/productos/nuevo">

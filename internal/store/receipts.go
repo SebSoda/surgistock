@@ -16,7 +16,7 @@ func (s *Store) ListReceiptImports(ctx context.Context, limit int) ([]domain.Rec
 		limit = 50
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, status, vendor, vendor_tax_id, vendor_contact, invoice_number,
+		SELECT id, status, COALESCE(supplier_id, ''), vendor, vendor_tax_id, vendor_contact, invoice_number,
 		       currency, exchange_rate_micros, receipt_date, subtotal_usd_cents, tax_usd_cents, total_usd_cents,
 		       notes, image_paths, raw_response, error_message, product_count, model,
 		       stage, active_model, progress, attempts, created_at, edited_at, confirmed_at
@@ -42,7 +42,7 @@ func (s *Store) ListReceiptImports(ctx context.Context, limit int) ([]domain.Rec
 // GetReceiptImport busca una importación por ID.
 func (s *Store) GetReceiptImport(ctx context.Context, id string) (domain.ReceiptImport, error) {
 	row := s.db.QueryRowContext(ctx, `
-		SELECT id, status, vendor, vendor_tax_id, vendor_contact, invoice_number,
+		SELECT id, status, COALESCE(supplier_id, ''), vendor, vendor_tax_id, vendor_contact, invoice_number,
 		       currency, exchange_rate_micros, receipt_date, subtotal_usd_cents, tax_usd_cents, total_usd_cents,
 		       notes, image_paths, raw_response, error_message, product_count, model,
 		       stage, active_model, progress, attempts, created_at, edited_at, confirmed_at
@@ -122,6 +122,36 @@ func (s *Store) ListReceiptItems(ctx context.Context, importID string) ([]domain
 	return out, rows.Err()
 }
 
+// ListReceiptImportsBySupplier devuelve las facturas de un proveedor.
+func (s *Store) ListReceiptImportsBySupplier(ctx context.Context, supplierID string, limit int) ([]domain.ReceiptImport, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, status, COALESCE(supplier_id, ''), vendor, vendor_tax_id, vendor_contact, invoice_number,
+		       currency, exchange_rate_micros, receipt_date, subtotal_usd_cents, tax_usd_cents, total_usd_cents,
+		       notes, image_paths, raw_response, error_message, product_count, model,
+		       stage, active_model, progress, attempts, created_at, edited_at, confirmed_at
+		FROM receipt_imports
+		WHERE supplier_id = ?
+		ORDER BY COALESCE(receipt_date, created_at) DESC, created_at DESC
+		LIMIT ?`, supplierID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("listar facturas del proveedor: %w", err)
+	}
+	defer rows.Close()
+
+	var out []domain.ReceiptImport
+	for rows.Next() {
+		imp, err := scanReceiptImport(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, imp)
+	}
+	return out, rows.Err()
+}
+
 // PendingImportsCount cuenta las importaciones esperando confirmación.
 func (s *Store) PendingImportsCount(ctx context.Context) (int, error) {
 	var n int
@@ -148,7 +178,7 @@ func scanReceiptImport(row ScanRow) (domain.ReceiptImport, error) {
 		confirmed   sql.NullString
 		created     string
 	)
-	if err := row.Scan(&imp.ID, &imp.Status, &imp.Vendor, &imp.VendorTaxID, &imp.VendorContact,
+	if err := row.Scan(&imp.ID, &imp.Status, &imp.SupplierID, &imp.Vendor, &imp.VendorTaxID, &imp.VendorContact,
 		&imp.InvoiceNumber, &imp.Currency, &rate, &receiptDate, &subtotal, &tax, &total, &imp.Notes,
 		&imagesJSON, &raw, &errMsg, &imp.ProductCount, &imp.Model, &imp.Stage, &imp.ActiveModel,
 		&imp.Progress, &attemptsRaw, &created, &edited, &confirmed); err != nil {

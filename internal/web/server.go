@@ -56,7 +56,8 @@ func NewServer(svc *service.Service, uploadsDir, backupsDir string, log *slog.Lo
 	}
 
 	pages := []string{"dashboard.html", "product_form.html", "product_detail.html", "categories.html",
-		"receipts.html", "receipt_form.html", "receipt_detail.html", "settings.html",
+		"receipts.html", "receipt_form.html", "receipt_detail.html", "receipt_manual.html",
+		"suppliers.html", "supplier_detail.html", "settings.html",
 		"password.html", "users.html", "audit.html",
 		"customers.html", "documents.html", "document_new.html", "document_detail.html",
 		"receivables.html", "backorders.html"}
@@ -148,14 +149,24 @@ func (s *Server) Handler() http.Handler {
 	// Importaciones
 	mux.HandleFunc("GET /importaciones", s.requirePermission(domain.PermReceiptsView, s.receipts))
 	mux.HandleFunc("GET /importaciones/nuevo", s.requirePermission(domain.PermReceiptsManage, s.receiptNew))
+	mux.HandleFunc("GET /importaciones/manual", s.requirePermission(domain.PermReceiptsManage, s.receiptManualNew))
+	mux.HandleFunc("POST /importaciones/manual", s.requirePermission(domain.PermReceiptsManage, s.receiptManualCreate))
+	mux.HandleFunc("POST /importaciones/pegar", s.requirePermission(domain.PermReceiptsManage, s.receiptPaste))
 	mux.HandleFunc("GET /importaciones/{id}", s.requirePermission(domain.PermReceiptsView, s.receiptDetail))
 	mux.HandleFunc("GET /importaciones/{id}/estado", s.requirePermission(domain.PermReceiptsView, s.receiptStatus))
 	mux.HandleFunc("POST /importaciones", s.requirePermission(domain.PermReceiptsManage, s.receiptCreate))
 	mux.HandleFunc("POST /importaciones/{id}/guardar", s.requirePermission(domain.PermReceiptsManage, s.receiptSave))
 	mux.HandleFunc("POST /importaciones/{id}/factura", s.requirePermission(domain.PermReceiptsManage, s.receiptHeader))
 	mux.HandleFunc("POST /importaciones/{id}/confirmar", s.requirePermission(domain.PermReceiptsManage, s.receiptConfirm))
+	mux.HandleFunc("POST /importaciones/{id}/pegar", s.requirePermission(domain.PermReceiptsManage, s.receiptPasteExisting))
 	mux.HandleFunc("POST /importaciones/{id}/reintentar", s.requirePermission(domain.PermReceiptsManage, s.receiptRetry))
 	mux.HandleFunc("POST /importaciones/{id}/items/{itemId}/descartar", s.requirePermission(domain.PermReceiptsManage, s.receiptItemDiscard))
+
+	// Proveedores: directorio alimentado por las facturas de compra.
+	mux.HandleFunc("GET /proveedores", s.requirePermission(domain.PermReceiptsView, s.suppliersPage))
+	mux.HandleFunc("GET /proveedores/{id}", s.requirePermission(domain.PermReceiptsView, s.supplierDetail))
+	mux.HandleFunc("POST /proveedores", s.requirePermission(domain.PermReceiptsManage, s.supplierCreate))
+	mux.HandleFunc("POST /proveedores/{id}", s.requirePermission(domain.PermReceiptsManage, s.supplierUpdate))
 
 	// Seguridad personal
 	mux.HandleFunc("GET /seguridad/password", s.passwordPage)

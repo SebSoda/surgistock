@@ -436,6 +436,7 @@ type parsedReceiptItem struct {
 
 // ReceiptHeaderInput es la cabecera editable de la factura digitalizada.
 type ReceiptHeaderInput struct {
+	SupplierID       string
 	Vendor           string
 	VendorTaxID      string
 	VendorContact    string
@@ -563,13 +564,31 @@ func (s *Service) saveHeader(ctx context.Context, importID string, header Receip
 			dateValue = formatTime(*t)
 		}
 	}
+
+	supplierID := strings.TrimSpace(header.SupplierID)
+	if supplierID != "" {
+		sup, err := s.st.GetSupplier(ctx, supplierID)
+		if err != nil {
+			return FieldErrors{"supplier_id": "El proveedor seleccionado no existe."}
+		}
+		header.Vendor = sup.Name
+		header.VendorTaxID = sup.TaxID
+		header.VendorContact = sup.Contact
+	} else if strings.TrimSpace(header.Vendor) != "" {
+		id, err := s.EnsureSupplier(ctx, header.Vendor, header.VendorTaxID, header.VendorContact)
+		if err != nil {
+			return err
+		}
+		supplierID = id
+	}
+
 	if _, err := s.st.DB().ExecContext(ctx, `
 		UPDATE receipt_imports
-		SET vendor = ?, vendor_tax_id = ?, vendor_contact = ?, invoice_number = ?,
+		SET supplier_id = ?, vendor = ?, vendor_tax_id = ?, vendor_contact = ?, invoice_number = ?,
 		    currency = ?, receipt_date = ?, subtotal_usd_cents = ?, tax_usd_cents = ?,
 		    total_usd_cents = ?, notes = ?, edited_at = ?
 		WHERE id = ?`,
-		header.Vendor, header.VendorTaxID, header.VendorContact, header.InvoiceNumber,
+		nullString(supplierID), header.Vendor, header.VendorTaxID, header.VendorContact, header.InvoiceNumber,
 		header.Currency, dateValue, header.SubtotalUSDCents, header.TaxUSDCents,
 		header.TotalUSDCents, header.Notes, formatTime(nowUTC()), importID); err != nil {
 		return fmt.Errorf("guardar cabecera del recibo: %w", err)
@@ -899,13 +918,21 @@ func (s *Service) ConfirmReceiptImport(ctx context.Context, importID string, dec
 	}
 
 	supplierID := ""
-	if strings.TrimSpace(imp.Vendor) != "" {
+	if strings.TrimSpace(imp.SupplierID) != "" {
+		supplierID = imp.SupplierID
+	} else if strings.TrimSpace(imp.Vendor) != "" {
 		id, err := s.EnsureSupplier(ctx, imp.Vendor, imp.VendorTaxID, imp.VendorContact)
 		if err != nil {
 			s.log.Warn("importación: no se pudo registrar el proveedor",
 				"import", importID, "proveedor", imp.Vendor, "err", err)
 		} else {
 			supplierID = id
+		}
+	}
+	if supplierID != "" {
+		if _, err := s.st.DB().ExecContext(ctx,
+			`UPDATE receipt_imports SET supplier_id = ? WHERE id = ?`, supplierID, importID); err != nil {
+			return domain.ReceiptImport{}, err
 		}
 	}
 	reference := "Importación " + imp.ID
