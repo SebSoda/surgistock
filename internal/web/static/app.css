@@ -1607,6 +1607,9 @@ html.js .wizard-step.is-active { display: block; }
 .mode-option strong { font-size: 14px; }
 .mode-option small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
 .choice-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tax-id-row { display: flex; gap: 6px; }
+.tax-id-row select { width: 78px; flex: 0 0 auto; }
+.tax-id-row input { min-width: 0; }
 .suggestion-panel {
   margin-bottom: 12px;
   padding: 12px 14px;

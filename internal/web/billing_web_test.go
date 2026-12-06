@@ -178,6 +178,58 @@ func TestDocumentBackorderRequiresETABeforeSaving(t *testing.T) {
 	}
 }
 
+func TestCustomerTaxIDPrefixDefaultsAndComposition(t *testing.T) {
+	ts := newServerWithRole(t, domain.RoleFacturacion)
+	form := ts.get(t, "/clientes").Body.String()
+	for _, marker := range []string{`name="tax_prefix"`, `value="V" selected`, `value="J"`, "Paciente usa V- por defecto"} {
+		if !strings.Contains(form, marker) {
+			t.Fatalf("el formulario de clientes no contiene %q", marker)
+		}
+	}
+
+	rec := postForm(ts, "/clientes", url.Values{
+		"name": {"Clínica con RIF"}, "kind": {"clinica"},
+		"tax_prefix": {"J"}, "tax_id_number": {"12345678-5"},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("crear cliente => %d (%s)", rec.Code, rec.Body.String())
+	}
+	customers, err := ts.svc.Customers(context.Background(), true)
+	if err != nil || len(customers) != 1 {
+		t.Fatalf("clientes: %+v (%v)", customers, err)
+	}
+	if customers[0].TaxID != "J-12345678-5" {
+		t.Fatalf("RIF compuesto inesperado: %q", customers[0].TaxID)
+	}
+
+	// Si el prefijo no llega, se usa J- para un ente y V- para paciente.
+	rec = postForm(ts, "/clientes", url.Values{
+		"name": {"Aseguradora sin prefijo"}, "kind": {"aseguradora"},
+		"tax_id_number": {"87654321-0"},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("crear aseguradora => %d (%s)", rec.Code, rec.Body.String())
+	}
+	rec = postForm(ts, "/clientes", url.Values{
+		"name": {"Paciente sin prefijo"}, "kind": {"paciente"},
+		"tax_id_number": {"11111111-1"},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("crear paciente => %d (%s)", rec.Code, rec.Body.String())
+	}
+	customers, _ = ts.svc.Customers(context.Background(), true)
+	byName := map[string]string{}
+	for _, c := range customers {
+		byName[c.Name] = c.TaxID
+	}
+	if byName["Aseguradora sin prefijo"] != "J-87654321-0" {
+		t.Fatalf("prefijo por defecto de ente: %q", byName["Aseguradora sin prefijo"])
+	}
+	if byName["Paciente sin prefijo"] != "V-11111111-1" {
+		t.Fatalf("prefijo por defecto de paciente: %q", byName["Paciente sin prefijo"])
+	}
+}
+
 func TestBillingServiceLineAndProductValidation(t *testing.T) {
 	ts := newServerWithRole(t, domain.RoleFacturacion)
 	ctx := context.Background()

@@ -19,12 +19,97 @@ type customersPageData struct {
 	baseData
 	Customers []domain.Customer
 	Editing   *domain.Customer
+	Form      clientFormValues
 	Error     string
 	Warning   string
 }
 
+type clientFormValues struct {
+	Name      string
+	Kind      string
+	TaxPrefix string
+	TaxNumber string
+	Email     string
+	Phone     string
+	Address   string
+	Notes     string
+}
+
+func defaultTaxPrefix(kind string) string {
+	if kind == "paciente" {
+		return "V"
+	}
+	return "J"
+}
+
+func splitTaxID(taxID string) (string, string) {
+	normalized := domain.NormalizeRIF(taxID)
+	if len(normalized) >= 2 && normalized[1] == '-' {
+		return strings.ToUpper(normalized[:1]), normalized[2:]
+	}
+	return "", strings.TrimSpace(taxID)
+}
+
+func clientFormFromCustomer(c domain.Customer) clientFormValues {
+	prefix, number := splitTaxID(c.TaxID)
+	if prefix == "" {
+		prefix = defaultTaxPrefix(c.Kind)
+	}
+	return clientFormValues{
+		Name: c.Name, Kind: c.Kind, TaxPrefix: prefix, TaxNumber: number,
+		Email: c.Email, Phone: c.Phone, Address: c.Address, Notes: c.Notes,
+	}
+}
+
+func clientFormFromRequest(r *http.Request) clientFormValues {
+	kind := formString(r, "kind")
+	if kind == "" {
+		kind = "paciente"
+	}
+	prefix := strings.ToUpper(formString(r, "tax_prefix"))
+	number := formString(r, "tax_id_number")
+	if number == "" {
+		if legacy := formString(r, "tax_id"); legacy != "" {
+			legacyPrefix, legacyNumber := splitTaxID(legacy)
+			if prefix == "" {
+				prefix = legacyPrefix
+			}
+			number = legacyNumber
+		}
+	}
+	if prefix == "" {
+		prefix = defaultTaxPrefix(kind)
+	}
+	return clientFormValues{
+		Name: formString(r, "name"), Kind: kind, TaxPrefix: prefix, TaxNumber: number,
+		Email: formString(r, "email"), Phone: formString(r, "phone"),
+		Address: formString(r, "address"), Notes: formString(r, "notes"),
+	}
+}
+
+func (f clientFormValues) fullTaxID() string {
+	number := strings.TrimSpace(f.TaxNumber)
+	if number == "" {
+		return ""
+	}
+	prefix := strings.TrimSpace(f.TaxPrefix)
+	if prefix == "" {
+		prefix = defaultTaxPrefix(f.Kind)
+	}
+	return prefix + "-" + number
+}
+
+func (f clientFormValues) input() service.CustomerInput {
+	return service.CustomerInput{
+		Name: f.Name, Kind: f.Kind, TaxID: f.fullTaxID(),
+		Email: f.Email, Phone: f.Phone, Address: f.Address, Notes: f.Notes,
+	}
+}
+
 func (s *Server) customersPage(w http.ResponseWriter, r *http.Request) {
-	s.renderCustomers(w, r, customersPageData{})
+	s.renderCustomers(w, r, customersPageData{
+		Form: clientFormValues{Kind: "paciente", TaxPrefix: "V"},
+	})
 }
 
 func (s *Server) customerEditPage(w http.ResponseWriter, r *http.Request) {
@@ -33,7 +118,10 @@ func (s *Server) customerEditPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.renderCustomers(w, r, customersPageData{Editing: &customer})
+	s.renderCustomers(w, r, customersPageData{
+		Editing: &customer,
+		Form:    clientFormFromCustomer(customer),
+	})
 }
 
 func (s *Server) renderCustomers(w http.ResponseWriter, r *http.Request, data customersPageData) {
@@ -52,9 +140,10 @@ func (s *Server) customerCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "formulario inválido", http.StatusBadRequest)
 		return
 	}
-	customer, err := s.svc.CreateCustomer(r.Context(), clientInput(r))
+	form := clientFormFromRequest(r)
+	customer, err := s.svc.CreateCustomer(r.Context(), form.input())
 	if err != nil {
-		s.renderCustomers(w, r, customersPageData{Error: fieldErrorText(err)})
+		s.renderCustomers(w, r, customersPageData{Form: form, Error: fieldErrorText(err)})
 		return
 	}
 	warning := ""
@@ -70,24 +159,17 @@ func (s *Server) customerUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	if _, err := s.svc.UpdateCustomer(r.Context(), id, clientInput(r)); err != nil {
+	form := clientFormFromRequest(r)
+	if _, err := s.svc.UpdateCustomer(r.Context(), id, form.input()); err != nil {
 		customer, _ := s.svc.Customer(r.Context(), id)
-		s.renderCustomers(w, r, customersPageData{Editing: &customer, Error: fieldErrorText(err)})
+		s.renderCustomers(w, r, customersPageData{Editing: &customer, Form: form, Error: fieldErrorText(err)})
 		return
 	}
 	s.redirectWith(w, r, "/clientes", "Cliente actualizado.", "ok")
 }
 
 func clientInput(r *http.Request) service.CustomerInput {
-	return service.CustomerInput{
-		Name:    formString(r, "name"),
-		Kind:    formString(r, "kind"),
-		TaxID:   formString(r, "tax_id"),
-		Email:   formString(r, "email"),
-		Phone:   formString(r, "phone"),
-		Address: formString(r, "address"),
-		Notes:   formString(r, "notes"),
-	}
+	return clientFormFromRequest(r).input()
 }
 
 // ---- Documentos ----

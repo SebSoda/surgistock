@@ -1,4 +1,5 @@
 {{define "content"}}
+{{$form := .Form}}
 <div class="page page-tight">
   <div class="page-head tight">
     <div>
@@ -16,7 +17,7 @@
       <div class="table-scroll">
         <table class="table compact">
           <thead>
-            <tr><th>Cliente</th><th>RIF</th><th>Contacto</th><th>Estado</th><th></th></tr>
+            <tr><th>Cliente</th><th>Cédula / RIF</th><th>Contacto</th><th>Estado</th><th></th></tr>
           </thead>
           <tbody>
             {{range .Customers}}
@@ -40,24 +41,37 @@
       <h2 class="card-title">{{if .Editing}}Editar cliente{{else}}Nuevo cliente{{end}}</h2>
       <form method="post" action="{{if .Editing}}/clientes/{{.Editing.ID}}{{else}}/clientes{{end}}" class="stack">
         <label class="field"><span>Nombre o razón social</span>
-          <input name="name" value="{{if .Editing}}{{.Editing.Name}}{{end}}" required></label>
+          <input name="name" value="{{$form.Name}}" required></label>
         <div class="field-row">
           <label class="field"><span>Tipo</span>
-            <select name="kind" required>
-              <option value="paciente" {{if and .Editing (eq .Editing.Kind "paciente")}}selected{{end}}>Paciente</option>
-              <option value="clinica" {{if and .Editing (eq .Editing.Kind "clinica")}}selected{{end}}>Clínica</option>
-              <option value="aseguradora" {{if and .Editing (eq .Editing.Kind "aseguradora")}}selected{{end}}>Aseguradora</option>
+            <select name="kind" required data-customer-kind>
+              <option value="paciente" {{if eq $form.Kind "paciente"}}selected{{end}}>Paciente</option>
+              <option value="clinica" {{if eq $form.Kind "clinica"}}selected{{end}}>Clínica</option>
+              <option value="aseguradora" {{if eq $form.Kind "aseguradora"}}selected{{end}}>Aseguradora</option>
             </select>
           </label>
-          <label class="field"><span>RIF / cédula</span>
-            <input name="tax_id" value="{{if .Editing}}{{.Editing.TaxID}}{{end}}" placeholder="J-12345678-9"></label>
+          <div class="field">
+            <span>Cédula o RIF</span>
+            <div class="tax-id-row">
+              <select name="tax_prefix" aria-label="Prefijo de cédula o RIF" data-tax-prefix>
+                <option value="V" {{if eq $form.TaxPrefix "V"}}selected{{end}}>V-</option>
+                <option value="E" {{if eq $form.TaxPrefix "E"}}selected{{end}}>E-</option>
+                <option value="J" {{if eq $form.TaxPrefix "J"}}selected{{end}}>J-</option>
+                {{if and $form.TaxPrefix (ne $form.TaxPrefix "V") (ne $form.TaxPrefix "E") (ne $form.TaxPrefix "J")}}
+                <option value="{{$form.TaxPrefix}}" selected>{{$form.TaxPrefix}}-</option>
+                {{end}}
+              </select>
+              <input name="tax_id_number" value="{{$form.TaxNumber}}" placeholder="12345678-9" aria-label="Número de cédula o RIF">
+            </div>
+            <span class="muted small">Paciente usa V- por defecto; clínicas y aseguradoras usan J-. Puedes cambiarlo a V-, E- o J-.</span>
+          </div>
         </div>
         <div class="field-row">
-          <label class="field"><span>Teléfono</span><input name="phone" value="{{if .Editing}}{{.Editing.Phone}}{{end}}"></label>
-          <label class="field"><span>Correo</span><input type="email" name="email" value="{{if .Editing}}{{.Editing.Email}}{{end}}"></label>
+          <label class="field"><span>Teléfono</span><input name="phone" value="{{$form.Phone}}"></label>
+          <label class="field"><span>Correo</span><input type="email" name="email" value="{{$form.Email}}"></label>
         </div>
-        <label class="field"><span>Dirección</span><input name="address" value="{{if .Editing}}{{.Editing.Address}}{{end}}"></label>
-        <label class="field"><span>Notas</span><textarea name="notes" rows="2">{{if .Editing}}{{.Editing.Notes}}{{end}}</textarea></label>
+        <label class="field"><span>Dirección</span><input name="address" value="{{$form.Address}}"></label>
+        <label class="field"><span>Notas</span><textarea name="notes" rows="2">{{$form.Notes}}</textarea></label>
         <div class="form-actions left">
           {{if .Editing}}<a class="btn btn-soft btn-sm" href="/clientes">Cancelar</a>{{end}}
           <button class="btn btn-primary btn-sm" type="submit">{{if .Editing}}Guardar cambios{{else}}Crear cliente{{end}}</button>

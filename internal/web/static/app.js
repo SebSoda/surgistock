@@ -38,6 +38,15 @@
     });
   }
 
+  // Prefijo de cédula/RIF según el tipo de cliente.
+  var customerKind = document.querySelector("[data-customer-kind]");
+  var taxPrefix = document.querySelector("[data-tax-prefix]");
+  if (customerKind && taxPrefix) {
+    customerKind.addEventListener("change", function () {
+      taxPrefix.value = customerKind.value === "paciente" ? "V" : "J";
+    });
+  }
+
   // Cerrar el menú móvil al navegar.
   var navToggle = document.getElementById("nav-toggle");
   if (navToggle) {
