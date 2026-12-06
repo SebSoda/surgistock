@@ -323,8 +323,21 @@ func PaymentMethodLabel(method string) string {
 	}
 }
 
-// NormalizeRIF deja el documento en formato J-12345678-9.
+// NormalizeRIF deja el documento en formato J-12345678-9 para RIF de 9
+// dígitos, o V-30120382 para cédulas de 6 a 8 dígitos.
 func NormalizeRIF(raw string) string {
+	letter, digits := rifParts(raw)
+	if letter == 0 || len(digits) < 6 || len(digits) > 9 {
+		return strings.ToUpper(strings.TrimSpace(raw))
+	}
+	if len(digits) == 9 {
+		return fmt.Sprintf("%c-%s-%c", letter, digits[:8], digits[8])
+	}
+	return fmt.Sprintf("%c-%s", letter, digits)
+}
+
+// rifParts extrae la primera letra y todos los dígitos de una cédula o RIF.
+func rifParts(raw string) (rune, string) {
 	raw = strings.ToUpper(strings.TrimSpace(raw))
 	raw = strings.ReplaceAll(raw, " ", "")
 	raw = strings.ReplaceAll(raw, ".", "")
@@ -340,27 +353,28 @@ func NormalizeRIF(raw string) string {
 			digits = append(digits, r)
 		}
 	}
-	if letter == 0 || len(digits) != 9 {
-		return raw
-	}
-	return fmt.Sprintf("%c-%s-%c", letter, string(digits[:8]), digits[8])
+	return letter, string(digits)
 }
 
-// RIFValid comprueba estructura y dígito verificador.
+// RIFValid comprueba estructura y, cuando existe, el dígito verificador.
+// Las cédulas de 6 a 8 dígitos no llevan dígito verificador.
 func RIFValid(rif string) bool {
-	normalized := NormalizeRIF(rif)
-	if len(normalized) != 12 || normalized[1] != '-' || normalized[10] != '-' {
-		return false
-	}
-	switch normalized[0] {
+	letter, digits := rifParts(rif)
+	switch letter {
 	case 'J', 'V', 'E', 'P', 'G':
 	default:
+		return false
+	}
+	if len(digits) >= 6 && len(digits) <= 8 {
+		return true
+	}
+	if len(digits) != 9 {
 		return false
 	}
 	sum := 0
 	weights := []int{3, 2, 7, 6, 5, 4, 3, 2}
 	for i := 0; i < 8; i++ {
-		d, err := strconv.Atoi(string(normalized[2+i]))
+		d, err := strconv.Atoi(string(digits[i]))
 		if err != nil {
 			return false
 		}
@@ -370,26 +384,19 @@ func RIFValid(rif string) bool {
 	if check >= 10 {
 		check -= 10
 	}
-	expected, err := strconv.Atoi(string(normalized[11]))
+	expected, err := strconv.Atoi(string(digits[8]))
 	return err == nil && check == expected
 }
 
 // RIFWellFormed valida solo la estructura (no el dígito verificador), para
-// avisar sin bloquear cuando el dígito no cuadra.
+// avisar sin bloquear cuando el dígito no cuadra. Acepta cédulas de 6 a 8
+// dígitos y RIF de 9.
 func RIFWellFormed(rif string) bool {
-	normalized := NormalizeRIF(rif)
-	if len(normalized) != 12 || normalized[1] != '-' || normalized[10] != '-' {
-		return false
-	}
-	switch normalized[0] {
+	letter, digits := rifParts(rif)
+	switch letter {
 	case 'J', 'V', 'E', 'P', 'G':
 	default:
 		return false
 	}
-	for i := 2; i < 10; i++ {
-		if normalized[i] < '0' || normalized[i] > '9' {
-			return false
-		}
-	}
-	return true
+	return len(digits) >= 6 && len(digits) <= 9
 }

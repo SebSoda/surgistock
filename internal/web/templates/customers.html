@@ -61,9 +61,9 @@
                 <option value="{{$form.TaxPrefix}}" selected>{{$form.TaxPrefix}}-</option>
                 {{end}}
               </select>
-              <input name="tax_id_number" value="{{$form.TaxNumber}}" placeholder="12345678-9" aria-label="Número de cédula o RIF">
+              <input name="tax_id_number" value="{{$form.TaxNumber}}" placeholder="30120382" inputmode="numeric" aria-label="Número de cédula o RIF">
             </div>
-            <span class="muted small">Paciente usa V- por defecto; clínicas y aseguradoras usan J-. Puedes cambiarlo a V-, E- o J-.</span>
+            <span class="muted small">Escribe solo el número: cédula de 6 a 8 dígitos o RIF de 9. Paciente usa V- por defecto; clínicas y aseguradoras usan J-. Puedes cambiarlo a V-, E- o J-.</span>
           </div>
         </div>
         <div class="field-row">

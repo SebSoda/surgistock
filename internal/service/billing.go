@@ -44,7 +44,7 @@ func validateCustomer(in CustomerInput) (CustomerInput, error) {
 		errs["kind"] = "Selecciona un tipo de cliente."
 	}
 	if in.TaxID != "" && !domain.RIFWellFormed(in.TaxID) {
-		errs["tax_id"] = "El RIF no tiene el formato J-12345678-9."
+		errs["tax_id"] = "El número de cédula o RIF debe tener entre 6 y 9 dígitos."
 	}
 	if len(errs) > 0 {
 		return in, errs

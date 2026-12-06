@@ -41,9 +41,16 @@
   // Prefijo de cédula/RIF según el tipo de cliente.
   var customerKind = document.querySelector("[data-customer-kind]");
   var taxPrefix = document.querySelector("[data-tax-prefix]");
+  var taxNumber = document.querySelector('input[name="tax_id_number"]');
   if (customerKind && taxPrefix) {
     customerKind.addEventListener("change", function () {
       taxPrefix.value = customerKind.value === "paciente" ? "V" : "J";
+    });
+  }
+  if (taxNumber) {
+    taxNumber.addEventListener("blur", function () {
+      // Si pegan "V-30120382", el prefijo ya vive en su propio selector.
+      this.value = this.value.trim().replace(/^[A-Za-z][\s.-]*/, "");
     });
   }
 

@@ -217,6 +217,13 @@ func TestCustomerTaxIDPrefixDefaultsAndComposition(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("crear paciente => %d (%s)", rec.Code, rec.Body.String())
 	}
+	rec = postForm(ts, "/clientes", url.Values{
+		"name": {"Paciente cédula"}, "kind": {"paciente"},
+		"tax_prefix": {"V"}, "tax_id_number": {"30120382"},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("crear paciente con cédula => %d (%s)", rec.Code, rec.Body.String())
+	}
 	customers, _ = ts.svc.Customers(context.Background(), true)
 	byName := map[string]string{}
 	for _, c := range customers {
@@ -227,6 +234,9 @@ func TestCustomerTaxIDPrefixDefaultsAndComposition(t *testing.T) {
 	}
 	if byName["Paciente sin prefijo"] != "V-11111111-1" {
 		t.Fatalf("prefijo por defecto de paciente: %q", byName["Paciente sin prefijo"])
+	}
+	if byName["Paciente cédula"] != "V-30120382" {
+		t.Fatalf("cédula de 8 dígitos: %q", byName["Paciente cédula"])
 	}
 }
 
