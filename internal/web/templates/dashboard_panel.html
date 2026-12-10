@@ -7,9 +7,22 @@
       <p class="muted small">Estado del inventario quirúrgico, entradas, salidas y rotación de insumos.</p>
     </div>
     <div class="page-actions">
-      {{if .CanWriteInventory}}<a class="btn btn-primary btn-sm" href="/productos/nuevo">+ Nuevo producto</a>{{end}}
-      {{if .User.CanReadReceipts}}<a class="btn btn-soft btn-sm" href="/importaciones/nuevo">Importar recibo</a>{{end}}
-      <a class="btn btn-soft btn-sm" href="/panel">Actualizar</a>
+      {{if .CanWriteInventory}}
+      <a class="btn btn-primary btn-sm" href="/productos/nuevo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Nuevo producto
+      </a>
+      {{end}}
+      {{if .User.CanReadReceipts}}
+      <a class="btn btn-soft btn-sm" href="/importaciones/nuevo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Importar recibo
+      </a>
+      {{end}}
+      <a class="btn btn-ghost btn-sm" href="/panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        Actualizar
+      </a>
     </div>
   </div>
 
@@ -33,8 +46,15 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
           </span>
         </span>
-        <span class="bento-kpi-value">{{$stats.ReserveUnits}} <small>u.</small></span>
-        <span class="bento-kpi-foot">{{$stats.OutgoingUnitsMonth}} usadas este mes · {{$stats.ReserveOrders}} pedido{{if ne $stats.ReserveOrders 1}}s{{end}} por entregar</span>
+        <span class="bento-kpi-value">{{$stats.ReserveUnits}}<span class="bento-kpi-unit">unid.</span></span>
+        <span class="bento-kpi-foot">
+          <span class="kpi-foot-line">{{$stats.OutgoingUnitsMonth}} usadas este mes</span>
+          {{if gt $stats.ReserveOrders 0}}
+          <span class="kpi-badge kpi-badge-warn">{{$stats.ReserveOrders}} por entregar</span>
+          {{else}}
+          <span class="kpi-badge kpi-badge-ok">Sin pendientes</span>
+          {{end}}
+        </span>
       </a>
 
       <a class="bento-kpi" href="/importaciones">
@@ -44,8 +64,11 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </span>
         </span>
-        <span class="bento-kpi-value">{{$stats.IncomingUnitsMonth}} <small>u.</small></span>
-        <span class="bento-kpi-foot">este mes · {{$stats.ConfirmedReceipts}} recepción{{if ne $stats.ConfirmedReceipts 1}}es{{end}} confirmada{{if ne $stats.ConfirmedReceipts 1}}s{{end}}</span>
+        <span class="bento-kpi-value">{{$stats.IncomingUnitsMonth}}<span class="bento-kpi-unit">unid.</span></span>
+        <span class="bento-kpi-foot">
+          <span class="kpi-foot-line">este mes</span>
+          <span class="kpi-badge kpi-badge-info">{{$stats.ConfirmedReceipts}} recepción{{if ne $stats.ConfirmedReceipts 1}}es{{end}}</span>
+        </span>
       </a>
 
       <a class="bento-kpi" href="/?stock=low">
@@ -55,8 +78,12 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
           </span>
         </span>
-        <span class="bento-kpi-value">{{$stats.TotalSKUs}}</span>
-        <span class="bento-kpi-foot">{{$stats.LowStock}} con stock bajo · {{$stats.OutOfStock}} agotado{{if ne $stats.OutOfStock 1}}s{{end}}</span>
+        <span class="bento-kpi-value">{{$stats.TotalSKUs}}<span class="bento-kpi-unit">SKU</span></span>
+        <span class="bento-kpi-foot">
+          {{if gt $stats.LowStock 0}}<span class="kpi-badge kpi-badge-warn">{{$stats.LowStock}} stock bajo</span>{{end}}
+          {{if gt $stats.OutOfStock 0}}<span class="kpi-badge kpi-badge-danger">{{$stats.OutOfStock}} agotado{{if ne $stats.OutOfStock 1}}s{{end}}</span>{{end}}
+          {{if and (eq $stats.LowStock 0) (eq $stats.OutOfStock 0)}}<span class="kpi-badge kpi-badge-ok">Todo en orden</span>{{end}}
+        </span>
       </a>
     </div>
 
@@ -167,8 +194,11 @@
         </div>
         {{else}}
         <div class="top-empty">
-          <span class="top-letter">—</span>
+          <span class="top-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+          </span>
           <p class="muted small">Todavía no hay salidas en este período.</p>
+          <span class="top-empty-hint">Cuando registres consumo o entregas, aquí verás el insumo con mayor rotación.</span>
         </div>
         {{end}}
         {{end}}

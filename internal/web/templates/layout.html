@@ -6,6 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Title}} · SurgiStock</title>
   <meta name="description" content="Sistema de gestión y control de inventario de instrumental y equipos quirúrgicos.">
+  <link rel="preload" href="/static/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/inter-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/plus-jakarta-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/plus-jakarta-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/theme.js"></script>
   <script src="/static/app.js" defer></script>
@@ -26,6 +30,7 @@
     </div>
 
     <nav class="sidebar-nav" aria-label="Navegación principal">
+      <div class="sidebar-section">General</div>
       <a class="nav-item {{if eq .Active "panel"}}active{{end}}" href="/panel">
         <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg></span>
         <span class="nav-label">Dashboard</span>
@@ -39,6 +44,9 @@
         <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
         <span class="nav-label">Categorías</span>
       </a>
+      {{end}}
+      {{if or .User.CanReadReceipts .User.CanWriteInventory .User.CanReadBilling}}
+      <div class="sidebar-section">Operaciones</div>
       {{end}}
       {{if .User.CanReadReceipts}}
       <a class="nav-item {{if eq .Active "imports"}}active{{end}}" href="/importaciones">
@@ -77,6 +85,7 @@
       </a>
       {{end}}
 
+      <div class="sidebar-section">Administración</div>
       {{if .User.CanManageUsers}}
       <a class="nav-item {{if eq .Active "users"}}active{{end}}" href="/usuarios">
         <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
@@ -109,7 +118,9 @@
       <div class="header-title"><strong>{{.Title}}</strong></div>
 
       <form class="header-search" method="get" action="/" role="search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span class="header-search-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </span>
         <input type="search" name="q" value="{{.SearchQuery}}" placeholder="Buscar SKU, insumo, lote…" aria-label="Buscar en el catálogo">
       </form>
 
@@ -143,7 +154,7 @@
 
         <div class="user-chip" title="{{.User.Username}}">
           <span class="user-avatar">{{initials .User.DisplayName}}</span>
-          <span class="user-meta"><strong>{{.User.DisplayName}}</strong></span>
+          <span class="user-meta"><strong>{{.User.DisplayName}}</strong><small>{{.RoleLabel}}</small></span>
         </div>
         <form method="post" action="/logout">
           <button class="icon-btn" type="submit" title="Cerrar sesión" aria-label="Cerrar sesión">

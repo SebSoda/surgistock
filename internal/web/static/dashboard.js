@@ -84,6 +84,19 @@
     return step * magnitude;
   }
 
+  function barPath(x, y, width, height, radius) {
+    if (height <= 0 || width <= 0) {
+      return "";
+    }
+    var r = Math.min(radius, height, width / 2);
+    return "M" + x + "," + (y + height) +
+      " L" + x + "," + (y + r) +
+      " Q" + x + "," + y + " " + (x + r) + "," + y +
+      " L" + (x + width - r) + "," + y +
+      " Q" + (x + width) + "," + y + " " + (x + width) + "," + (y + r) +
+      " L" + (x + width) + "," + (y + height) + " Z";
+  }
+
   function renderChart(series) {
     chartNode.textContent = "";
     var width = 680;
@@ -129,8 +142,45 @@
 
     var count = series.length || 1;
     var step = plotW / count;
-    var barW = Math.max(2.5, Math.min(16, step * 0.3));
+    var barW = Math.max(4, Math.min(26, step * 0.3));
     var labelEvery = count > 20 ? 5 : count > 12 ? 2 : 1;
+
+    var tooltip = document.createElement("div");
+    tooltip.className = "panel-chart-tooltip";
+    tooltip.setAttribute("role", "status");
+
+    function moveTooltip(event) {
+      var rect = chartNode.getBoundingClientRect();
+      var x = event.clientX - rect.left;
+      var y = event.clientY - rect.top;
+      var left = x + 14;
+      if (left + tooltip.offsetWidth > rect.width) {
+        left = x - tooltip.offsetWidth - 14;
+      }
+      tooltip.style.left = Math.max(8, left) + "px";
+      tooltip.style.top = Math.max(8, y - tooltip.offsetHeight - 12) + "px";
+    }
+
+    function showTooltip(event, point) {
+      tooltip.textContent = "";
+      var head = document.createElement("strong");
+      head.textContent = point.label;
+      var inRow = document.createElement("span");
+      inRow.className = "tooltip-in";
+      inRow.textContent = "Entradas: " + point.in;
+      var outRow = document.createElement("span");
+      outRow.className = "tooltip-out";
+      outRow.textContent = "Salidas: " + point.out;
+      tooltip.appendChild(head);
+      tooltip.appendChild(inRow);
+      tooltip.appendChild(outRow);
+      tooltip.classList.add("is-visible");
+      moveTooltip(event);
+    }
+
+    function hideTooltip() {
+      tooltip.classList.remove("is-visible");
+    }
 
     series.forEach(function (point, index) {
       var cx = pad.left + step * (index + 0.5);
@@ -138,30 +188,28 @@
       var outH = (point.out / max) * plotH;
       var baseY = pad.top + plotH;
 
-      var barIn = svgEl("rect", {
-        x: cx - barW - 1,
-        y: baseY - inH,
-        width: barW,
-        height: Math.max(inH, point.in > 0 ? 2 : 0),
-        rx: Math.min(4, barW / 2),
+      var barIn = svgEl("path", {
+        d: barPath(cx - barW - 1, baseY - inH, barW, inH, 5),
         class: "chart-bar chart-bar-in",
       });
       var titleIn = svgEl("title");
       titleIn.textContent = point.label + " · Entradas: " + point.in;
       barIn.appendChild(titleIn);
+      barIn.addEventListener("mouseenter", function (event) { showTooltip(event, point); });
+      barIn.addEventListener("mousemove", moveTooltip);
+      barIn.addEventListener("mouseleave", hideTooltip);
       svg.appendChild(barIn);
 
-      var barOut = svgEl("rect", {
-        x: cx + 1,
-        y: baseY - outH,
-        width: barW,
-        height: Math.max(outH, point.out > 0 ? 2 : 0),
-        rx: Math.min(4, barW / 2),
+      var barOut = svgEl("path", {
+        d: barPath(cx + 1, baseY - outH, barW, outH, 5),
         class: "chart-bar chart-bar-out",
       });
       var titleOut = svgEl("title");
       titleOut.textContent = point.label + " · Salidas: " + point.out;
       barOut.appendChild(titleOut);
+      barOut.addEventListener("mouseenter", function (event) { showTooltip(event, point); });
+      barOut.addEventListener("mousemove", moveTooltip);
+      barOut.addEventListener("mouseleave", hideTooltip);
       svg.appendChild(barOut);
 
       if (index % labelEvery === 0) {
@@ -177,6 +225,7 @@
     });
 
     chartNode.appendChild(svg);
+    chartNode.appendChild(tooltip);
   }
 
   function cell(row, className) {
@@ -240,14 +289,19 @@
     if (!top || !top.product_id) {
       var empty = document.createElement("div");
       empty.className = "top-empty";
-      var letter = document.createElement("span");
-      letter.className = "top-letter";
-      letter.textContent = "—";
+      var icon = document.createElement("span");
+      icon.className = "top-empty-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>';
       var text = document.createElement("p");
       text.className = "muted small";
       text.textContent = "Todavía no hay salidas en este período.";
-      empty.appendChild(letter);
+      var hint = document.createElement("span");
+      hint.className = "top-empty-hint";
+      hint.textContent = "Cuando registres consumo o entregas, aquí verás el insumo con mayor rotación.";
+      empty.appendChild(icon);
       empty.appendChild(text);
+      empty.appendChild(hint);
       topNode.appendChild(empty);
       trendNode.className = "trend-neutral";
       trendNode.textContent = "Sin comparación";

@@ -244,3 +244,37 @@ func TestProductWithoutImageShowsInitialLetter(t *testing.T) {
 		t.Fatal("la ficha debe mostrar la inicial cuando falta la foto")
 	}
 }
+
+func TestHeaderSearchAndSelfHostedFonts(t *testing.T) {
+	ts := newTestServer(t)
+	body := ts.get(t, "/").Body.String()
+	for _, marker := range []string{
+		"header-search", "header-search-icon", "sidebar-section",
+		"/static/fonts/plus-jakarta-sans-latin-700-normal.woff2",
+	} {
+		if !strings.Contains(body, marker) {
+			t.Fatalf("el layout no contiene %q", marker)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/static/fonts/inter-latin-400-normal.woff2", nil)
+	rec := ts.do(req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("fuente autoalojada => %d", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "font/woff2") {
+		t.Fatalf("MIME de la fuente inesperado: %q", ct)
+	}
+}
+
+func TestPanelShowsDesignSystemUnitsAndBadges(t *testing.T) {
+	ts := newTestServer(t)
+	body := ts.get(t, "/panel").Body.String()
+	for _, marker := range []string{
+		"bento-kpi-unit", "kpi-badge", "top-empty-icon", "Dashboard",
+	} {
+		if !strings.Contains(body, marker) {
+			t.Fatalf("el panel no contiene %q", marker)
+		}
+	}
+}

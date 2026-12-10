@@ -1,0 +1,13 @@
+Fuentes autoalojadas de SurgiStock
+==================================
+
+Incluidas para que la interfaz funcione sin conexión y respetando la CSP
+(font-src 'self'). No se cargan fuentes desde CDN en tiempo de ejecución.
+
+- Inter (400, 500, 600) — SIL Open Font License 1.1
+  https://github.com/rsms/inter
+
+- Plus Jakarta Sans (600, 700) — SIL Open Font License 1.1
+  https://github.com/tokotype/PlusJakartaSans
+
+Los archivos .woff2 provienen de los paquetes @fontsource correspondientes.

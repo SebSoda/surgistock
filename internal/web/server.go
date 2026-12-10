@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -23,6 +24,13 @@ import (
 
 //go:embed templates/*.html templates/partials/*.html static/*
 var assets embed.FS
+
+// init registra el MIME de las fuentes autoalojadas. El paquete mime de Go no
+// incluye .woff2 en todas las plataformas y algunos navegadores rechazan la
+// fuente si se sirve como application/octet-stream.
+func init() {
+	_ = mime.AddExtensionType(".woff2", "font/woff2")
+}
 
 // Server agrupa servicio, plantillas y rutas.
 type Server struct {
