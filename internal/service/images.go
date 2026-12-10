@@ -113,6 +113,38 @@ func (s *Service) ListImages(ctx context.Context, productID string) ([]domain.Pr
 	return s.st.ListImagesByProduct(ctx, productID)
 }
 
+// SetPrimaryImage marca una de las imágenes anexadas como foto de perfil.
+// La primera imagen que se sube ya queda principal automáticamente; este
+// método permite cambiarla cuando el producto tiene varias.
+func (s *Service) SetPrimaryImage(ctx context.Context, productID, imageID string) error {
+	tx, err := s.st.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := s.productForUpdate(ctx, tx, productID); err != nil {
+		return err
+	}
+	img, err := getImageTx(ctx, tx, productID, imageID)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE product_images SET is_primary = 0 WHERE product_id = ?`, productID); err != nil {
+		return fmt.Errorf("actualizar foto de perfil: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE product_images SET is_primary = 1 WHERE id = ? AND product_id = ?`, imageID, productID); err != nil {
+		return fmt.Errorf("actualizar foto de perfil: %w", err)
+	}
+	if err := insertAudit(ctx, tx, "product", productID, "image_primary", nil,
+		map[string]string{"image_id": imageID, "filename": img.Filename}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // getImageTx busca una imagen dentro de la transacción (con MaxOpenConns(1)
 // toda lectura durante una tx activa debe usar la misma conexión).
 func getImageTx(ctx context.Context, tx *sql.Tx, productID, imageID string) (domain.ProductImage, error) {

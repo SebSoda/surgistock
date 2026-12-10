@@ -55,7 +55,7 @@ func NewServer(svc *service.Service, uploadsDir, backupsDir string, log *slog.Lo
 		authTemplates: map[string]*template.Template{},
 	}
 
-	pages := []string{"dashboard.html", "product_form.html", "product_detail.html", "categories.html",
+	pages := []string{"dashboard.html", "dashboard_panel.html", "product_form.html", "product_detail.html", "categories.html",
 		"receipts.html", "receipt_form.html", "receipt_detail.html", "receipt_manual.html",
 		"suppliers.html", "supplier_detail.html", "settings.html",
 		"password.html", "users.html", "audit.html",
@@ -124,6 +124,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Catálogo (lectura para todos los roles)
 	mux.HandleFunc("GET /", s.requirePermission(domain.PermInventoryView, s.dashboard))
+	mux.HandleFunc("GET /panel", s.requirePermission(domain.PermInventoryView, s.panel))
 	mux.HandleFunc("GET /productos/{id}", s.requirePermission(domain.PermInventoryView, s.productDetail))
 	mux.HandleFunc("GET /export.csv", s.requirePermission(domain.PermInventoryView, s.exportCSV))
 	mux.HandleFunc("GET /uploads/{file}", s.requirePermission(domain.PermInventoryView, s.serveUploads))
@@ -136,6 +137,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /productos/{id}/stock", s.requirePermission(domain.PermInventoryManage, s.stockAdjust))
 	mux.HandleFunc("POST /productos/{id}/imagenes", s.requirePermission(domain.PermInventoryManage, s.imageUpload))
 	mux.HandleFunc("POST /productos/{id}/imagenes/{imgId}/eliminar", s.requirePermission(domain.PermInventoryManage, s.imageDelete))
+	mux.HandleFunc("POST /productos/{id}/imagenes/{imgId}/principal", s.requirePermission(domain.PermInventoryManage, s.imageSetPrimary))
 	mux.HandleFunc("POST /productos/{id}/compatibilidad", s.requirePermission(domain.PermInventoryManage, s.compatibilityAdd))
 	mux.HandleFunc("POST /productos/{id}/compatibilidad/eliminar", s.requirePermission(domain.PermInventoryManage, s.compatibilityRemove))
 	mux.HandleFunc("POST /productos/{id}/mover", s.requirePermission(domain.PermInventoryManage, s.productMove))
@@ -293,6 +295,7 @@ type baseData struct {
 	CanSeeCosts       bool
 	CanManageUsers    bool
 	CanWriteInventory bool
+	SearchQuery       string
 }
 
 func (s *Server) base(ctx context.Context, r *http.Request, title, active string) baseData {
@@ -319,6 +322,7 @@ func (s *Server) base(ctx context.Context, r *http.Request, title, active string
 		Symbol:         cfg.CurrencySymbol,
 		Year:           time.Now().Year(),
 		PendingImports: s.svc.PendingImportsCount(ctx),
+		SearchQuery:    strings.TrimSpace(r.URL.Query().Get("q")),
 	}
 	if sess, user, ok := sessionFrom(ctx); ok {
 		data.User = &user
@@ -541,6 +545,13 @@ func templateFuncs() template.FuncMap {
 				out += strings.ToUpper(string([]rune(fields[len(fields)-1])[:1]))
 			}
 			return out
+		},
+		"firstLetter": func(name string) string {
+			name = strings.TrimSpace(name)
+			if name == "" {
+				return "?"
+			}
+			return strings.ToUpper(string([]rune(name)[0]))
 		},
 		"dateInput": func(t *time.Time) string {
 			if t == nil {

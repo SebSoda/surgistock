@@ -143,6 +143,22 @@ func (s *Server) imageUpload(w http.ResponseWriter, r *http.Request) {
 	s.redirectWith(w, r, "/productos/"+id, "Imagen agregada al producto.", "ok")
 }
 
+// imageSetPrimary convierte una imagen anexada en la foto de perfil del
+// producto, que es la que aparece en el catálogo y en el encabezado de la ficha.
+func (s *Server) imageSetPrimary(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	imageID := r.PathValue("imgId")
+	if err := s.svc.SetPrimaryImage(r.Context(), id, imageID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		s.redirectWith(w, r, "/productos/"+id, "No se pudo cambiar la foto de perfil.", "err")
+		return
+	}
+	s.redirectWith(w, r, "/productos/"+id, "Foto de perfil actualizada.", "ok")
+}
+
 func (s *Server) imageDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	imageID := r.PathValue("imgId")

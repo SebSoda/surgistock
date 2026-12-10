@@ -3,14 +3,19 @@
   <a class="link back" href="/">← Volver al catálogo</a>
 
   <div class="detail-head">
-    <div>
-      <span class="sku big">{{.Product.SKU}}</span>
-      <h1>{{.Product.Name}}</h1>
-      <p class="muted small">
-        {{if .Product.ParentCategoryName}}{{.Product.ParentCategoryName}} / {{end}}{{.Product.CategoryName}}
-        {{if .Product.RequiresSterilization}} · <span class="tag">requiere esterilización</span>{{end}}
-        {{if .Product.TrackLots}} · <span class="tag tag-lot">lotes</span>{{end}}
-      </p>
+    <div class="product-identity">
+      <span class="product-avatar" aria-hidden="true">
+        {{if .Product.PrimaryImage}}<img src="/uploads/{{.Product.PrimaryImage}}" alt="">{{else}}<span>{{firstLetter .Product.Name}}</span>{{end}}
+      </span>
+      <div>
+        <span class="sku big">{{.Product.SKU}}</span>
+        <h1>{{.Product.Name}}</h1>
+        <p class="muted small">
+          {{if .Product.ParentCategoryName}}{{.Product.ParentCategoryName}} / {{end}}{{.Product.CategoryName}}
+          {{if .Product.RequiresSterilization}} · <span class="tag">requiere esterilización</span>{{end}}
+          {{if .Product.TrackLots}} · <span class="tag tag-lot">lotes</span>{{end}}
+        </p>
+      </div>
     </div>
     <div class="detail-actions">
       <span class="status big-status {{stockClass .Product}}">{{stockWord .Product}} · {{.Product.Stock}} u.</span>
@@ -161,7 +166,13 @@
             {{range .Images}}
             <figure class="gallery-item{{if .IsPrimary}} is-primary{{end}}">
               <img src="/uploads/{{.Filename}}" alt="Foto de {{$.Product.SKU}}" loading="lazy">
-              {{if .IsPrimary}}<figcaption class="tag">principal</figcaption>{{end}}
+              {{if .IsPrimary}}
+              <figcaption class="tag">Foto de perfil</figcaption>
+              {{else if $.CanWriteInventory}}
+              <form method="post" action="/productos/{{$.Product.ID}}/imagenes/{{.ID}}/principal" class="gallery-primary-form">
+                <button class="btn btn-soft btn-sm gallery-primary-btn" type="submit">Usar como foto de perfil</button>
+              </form>
+              {{end}}
               {{if $.CanWriteInventory}}
               <form method="post" action="/productos/{{$.Product.ID}}/imagenes/{{.ID}}/eliminar"
                     data-confirm="¿Eliminar esta imagen?" data-confirm-label="Eliminar imagen">

@@ -2,6 +2,8 @@ package web_test
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -135,5 +137,110 @@ func TestProductFormKeepsAdvancedFieldsCollapsed(t *testing.T) {
 	}
 	if strings.Contains(body, "Cómo funciona") {
 		t.Fatal("el panel lateral explicativo debía eliminarse")
+	}
+}
+
+func TestPanelRendersRealMetrics(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := context.Background()
+	cat, err := ts.svc.CreateCategory(ctx, "Suturas y mallas", "")
+	if err != nil {
+		t.Fatalf("categoría: %v", err)
+	}
+	cost := int64(1250)
+	product, err := ts.svc.CreateProduct(ctx, service.CreateProductInput{
+		Name: "Malla quirúrgica", CategoryID: cat.ID, Stock: 8, CostUSDCents: &cost,
+	})
+	if err != nil {
+		t.Fatalf("producto: %v", err)
+	}
+	if _, err := ts.svc.AdjustStock(ctx, product.ID, domain.MovementOut, 3,
+		"Consumo en cirugía", "QX-001", nil); err != nil {
+		t.Fatalf("salida de prueba: %v", err)
+	}
+
+	body := ts.get(t, "/panel").Body.String()
+	for _, marker := range []string{
+		"Dashboard", "Valor del inventario", "Reserva / uso",
+		"Movimientos de inventario", `id="panel-chart"`, `id="panel-data"`,
+		"Últimas salidas y órdenes", "Mayor rotación", product.Name,
+		`href="/panel"`,
+	} {
+		if !strings.Contains(body, marker) {
+			t.Fatalf("/panel no contiene %q", marker)
+		}
+	}
+	if !strings.Contains(body, "$") {
+		t.Fatal("el panel no muestra el valor del inventario")
+	}
+}
+
+func TestProductImagesUsePrimaryPhoto(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := context.Background()
+	cat, err := ts.svc.CreateCategory(ctx, "Prótesis", "")
+	if err != nil {
+		t.Fatalf("categoría: %v", err)
+	}
+	product, err := ts.svc.CreateProduct(ctx, service.CreateProductInput{
+		Name: "Prótesis de rodilla", CategoryID: cat.ID, Stock: 1,
+	})
+	if err != nil {
+		t.Fatalf("producto: %v", err)
+	}
+
+	first, err := ts.svc.AddProductImage(ctx, product.ID, "img_aaaa.jpg")
+	if err != nil {
+		t.Fatalf("primera imagen: %v", err)
+	}
+	second, err := ts.svc.AddProductImage(ctx, product.ID, "img_bbbb.jpg")
+	if err != nil {
+		t.Fatalf("segunda imagen: %v", err)
+	}
+	if !first.IsPrimary || second.IsPrimary {
+		t.Fatal("la primera imagen anexada debe ser la foto de perfil")
+	}
+
+	req := httptest.NewRequest(http.MethodPost,
+		"/productos/"+product.ID+"/imagenes/"+second.ID+"/principal", nil)
+	req.Header.Set("X-CSRF-Token", ts.csrf)
+	if rec := ts.do(req); rec.Code != http.StatusSeeOther {
+		t.Fatalf("cambiar foto de perfil => %d", rec.Code)
+	}
+
+	catalog := ts.get(t, "/").Body.String()
+	if !strings.Contains(catalog, "/uploads/img_bbbb.jpg") {
+		t.Fatal("el catálogo no muestra la foto de perfil elegida")
+	}
+	detail := ts.get(t, "/productos/"+product.ID).Body.String()
+	if !strings.Contains(detail, `src="/uploads/img_bbbb.jpg"`) {
+		t.Fatal("el encabezado de la ficha no muestra la foto de perfil")
+	}
+	if !strings.Contains(detail, "Usar como foto de perfil") {
+		t.Fatal("la galería debe permitir elegir la foto de perfil")
+	}
+}
+
+func TestProductWithoutImageShowsInitialLetter(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := context.Background()
+	cat, err := ts.svc.CreateCategory(ctx, "Catéteres", "")
+	if err != nil {
+		t.Fatalf("categoría: %v", err)
+	}
+	product, err := ts.svc.CreateProduct(ctx, service.CreateProductInput{
+		Name: "Catéter venoso", CategoryID: cat.ID, Stock: 2,
+	})
+	if err != nil {
+		t.Fatalf("producto: %v", err)
+	}
+
+	catalog := ts.get(t, "/").Body.String()
+	if !strings.Contains(catalog, `class="product-thumb"`) || !strings.Contains(catalog, ">C</span>") {
+		t.Fatal("el catálogo debe mostrar la inicial cuando falta la foto")
+	}
+	detail := ts.get(t, "/productos/"+product.ID).Body.String()
+	if !strings.Contains(detail, `class="product-avatar"`) || !strings.Contains(detail, ">C</span>") {
+		t.Fatal("la ficha debe mostrar la inicial cuando falta la foto")
 	}
 }

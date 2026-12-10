@@ -1,0 +1,180 @@
+{{define "content"}}
+{{$stats := .Stats}}
+<div class="page panel-page">
+  <div class="page-head tight panel-head">
+    <div>
+      <h1>Dashboard</h1>
+      <p class="muted small">Estado del inventario quirúrgico, entradas, salidas y rotación de insumos.</p>
+    </div>
+    <div class="page-actions">
+      {{if .CanWriteInventory}}<a class="btn btn-primary btn-sm" href="/productos/nuevo">+ Nuevo producto</a>{{end}}
+      {{if .User.CanReadReceipts}}<a class="btn btn-soft btn-sm" href="/importaciones/nuevo">Importar recibo</a>{{end}}
+      <a class="btn btn-soft btn-sm" href="/panel">Actualizar</a>
+    </div>
+  </div>
+
+  <div class="bento">
+    <div class="bento-kpis">
+      <a class="bento-kpi kpi-highlight" href="/">
+        <span class="bento-kpi-top">
+          <span class="bento-kpi-label">Valor del inventario</span>
+          <span class="bento-kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </span>
+        </span>
+        <span class="bento-kpi-value">${{money $stats.InventoryValueCents}}</span>
+        <span class="bento-kpi-foot">{{$stats.TotalUnits}} unidades en existencia · costo USD</span>
+      </a>
+
+      <a class="bento-kpi" href="/por-pedir">
+        <span class="bento-kpi-top">
+          <span class="bento-kpi-label">Reserva / uso</span>
+          <span class="bento-kpi-icon icon-bg-warning">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+          </span>
+        </span>
+        <span class="bento-kpi-value">{{$stats.ReserveUnits}} <small>u.</small></span>
+        <span class="bento-kpi-foot">{{$stats.OutgoingUnitsMonth}} usadas este mes · {{$stats.ReserveOrders}} pedido{{if ne $stats.ReserveOrders 1}}s{{end}} por entregar</span>
+      </a>
+
+      <a class="bento-kpi" href="/importaciones">
+        <span class="bento-kpi-top">
+          <span class="bento-kpi-label">Entradas y órdenes</span>
+          <span class="bento-kpi-icon icon-bg-info">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </span>
+        </span>
+        <span class="bento-kpi-value">{{$stats.IncomingUnitsMonth}} <small>u.</small></span>
+        <span class="bento-kpi-foot">este mes · {{$stats.ConfirmedReceipts}} recepción{{if ne $stats.ConfirmedReceipts 1}}es{{end}} confirmada{{if ne $stats.ConfirmedReceipts 1}}s{{end}}</span>
+      </a>
+
+      <a class="bento-kpi" href="/?stock=low">
+        <span class="bento-kpi-top">
+          <span class="bento-kpi-label">Productos / SKUs</span>
+          <span class="bento-kpi-icon icon-bg-success">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          </span>
+        </span>
+        <span class="bento-kpi-value">{{$stats.TotalSKUs}}</span>
+        <span class="bento-kpi-foot">{{$stats.LowStock}} con stock bajo · {{$stats.OutOfStock}} agotado{{if ne $stats.OutOfStock 1}}s{{end}}</span>
+      </a>
+    </div>
+
+    <section class="card bento-chart" aria-labelledby="panel-chart-title">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="panel-chart-title">Movimientos de inventario</h2>
+          <span class="card-subtitle">Entradas vs salidas quirúrgicas</span>
+        </div>
+        <div class="segmented panel-periods" role="group" aria-label="Período del gráfico">
+          {{range .Periods}}
+          <button type="button" class="panel-period-btn{{if eq .Key "week"}} on{{end}}" data-panel-period="{{.Key}}" aria-pressed="{{if eq .Key "week"}}true{{else}}false{{end}}">{{.Label}}</button>
+          {{end}}
+        </div>
+      </div>
+      <div class="panel-chart-legend">
+        <span><i class="legend-dot legend-in"></i>Entradas</span>
+        <span><i class="legend-dot legend-out"></i>Salidas</span>
+      </div>
+      <div class="panel-chart" id="panel-chart" role="img" aria-label="Gráfico de entradas y salidas"></div>
+      <noscript>
+        <div class="table-scroll">
+          <table class="data-table compact">
+            <thead><tr><th>Período</th><th class="center">Entradas</th><th class="center">Salidas</th></tr></thead>
+            <tbody>
+              {{range .Initial.Series}}<tr><td>{{.Label}}</td><td class="center mono">{{.In}}</td><td class="center mono">{{.Out}}</td></tr>{{end}}
+            </tbody>
+          </table>
+        </div>
+      </noscript>
+    </section>
+  </div>
+
+  <div class="bento-lower">
+    <section class="card table-card bento-table" aria-labelledby="panel-movements-title">
+      <div class="card-head padded">
+        <div>
+          <h2 class="card-title" id="panel-movements-title">Últimas salidas y órdenes</h2>
+          <span class="card-subtitle" id="panel-movements-sub">Movimientos de los últimos 7 días</span>
+        </div>
+        <div class="segmented panel-periods" role="group" aria-label="Período de la tabla">
+          {{range .Periods}}
+          <button type="button" class="panel-period-btn{{if eq .Key "week"}} on{{end}}" data-panel-period="{{.Key}}" aria-pressed="{{if eq .Key "week"}}true{{else}}false{{end}}">{{.Label}}</button>
+          {{end}}
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table compact panel-table">
+          <thead>
+            <tr>
+              <th>Insumo</th>
+              <th>Fecha</th>
+              <th class="right">Cantidad</th>
+              <th>Estado</th>
+              <th>Destino / proveedor</th>
+            </tr>
+          </thead>
+          <tbody id="panel-movements">
+            {{range .Initial.Movements}}
+            <tr>
+              <td>
+                <div class="movement-product">
+                  <span class="product-thumb sm">
+                    {{if .Image}}<img src="/uploads/{{.Image}}" alt="" loading="lazy">{{else}}<span>{{firstLetter .Name}}</span>{{end}}
+                  </span>
+                  <div class="movement-copy">
+                    <a href="/productos/{{.ProductID}}"><strong>{{.Name}}</strong></a>
+                    <span class="muted small">{{.SKU}}{{if .CategoryName}} · {{.CategoryName}}{{end}}{{if .LotCode}} · lote {{.LotCode}}{{end}}</span>
+                  </div>
+                </div>
+              </td>
+              <td class="small nowrap">{{.DateLabel}}</td>
+              <td class="right mono strong">{{.Quantity}}</td>
+              <td><span class="tag tone-{{.Tone}}">{{.TypeLabel}}</span></td>
+              <td class="small">{{.Destination}}</td>
+            </tr>
+            {{else}}
+            <tr><td colspan="5" class="muted small">Sin movimientos registrados en el período.</td></tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="card bento-top" aria-labelledby="panel-top-title">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="panel-top-title">Mayor rotación</h2>
+          <span class="card-subtitle" id="panel-top-sub">Insumo más usado en la semana</span>
+        </div>
+        <span class="trend-neutral" id="panel-trend">Sin comparación</span>
+      </div>
+      <div id="panel-top">
+        {{with .Initial.Top}}
+        {{if .ProductID}}
+        <div class="top-visual">
+          {{if .Image}}<img src="/uploads/{{.Image}}" alt="">{{else}}<span class="top-letter">{{firstLetter .Name}}</span>{{end}}
+        </div>
+        <div class="top-body">
+          <span class="tag tag-primary">{{.Outgoing}} salidas</span>
+          <h3><a href="/productos/{{.ProductID}}">{{.Name}}</a></h3>
+          <p class="muted small">{{.CategoryName}}</p>
+          <div class="top-meta">
+            <span>Stock <strong>{{.Stock}} u.</strong></span>
+            {{if .PriceUSDCents}}<span>Precio <strong>${{.PriceLabel}}</strong></span>{{end}}
+          </div>
+          <a class="btn btn-soft btn-sm" href="/productos/{{.ProductID}}">Ver ficha</a>
+        </div>
+        {{else}}
+        <div class="top-empty">
+          <span class="top-letter">—</span>
+          <p class="muted small">Todavía no hay salidas en este período.</p>
+        </div>
+        {{end}}
+        {{end}}
+      </div>
+    </aside>
+  </div>
+</div>
+<script type="application/json" id="panel-data">{{.PeriodsJSON}}</script>
+{{end}}

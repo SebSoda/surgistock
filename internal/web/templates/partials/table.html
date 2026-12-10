@@ -17,6 +17,7 @@
     <table class="data-table compact">
       <thead>
         <tr>
+          <th class="thumb-col"></th>
           <th>Código</th>
           <th>Producto</th>
           <th>Categoría</th>
@@ -28,6 +29,11 @@
       <tbody>
         {{range .Products}}
         <tr>
+          <td class="thumb-cell">
+            <a href="/productos/{{.ID}}" class="product-thumb" aria-hidden="true" tabindex="-1">
+              {{if .PrimaryImage}}<img src="/uploads/{{.PrimaryImage}}" alt="" loading="lazy">{{else}}<span>{{firstLetter .Name}}</span>{{end}}
+            </a>
+          </td>
           <td class="nowrap"><a class="sku" href="/productos/{{.ID}}">{{.SKU}}</a></td>
           <td class="strong">{{.Name}}</td>
           <td class="small">{{if .ParentCategoryName}}{{.ParentCategoryName}} / {{end}}{{.CategoryName}}</td>
