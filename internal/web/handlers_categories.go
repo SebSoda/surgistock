@@ -12,9 +12,10 @@ import (
 
 type categoriesPage struct {
 	baseData
-	Tree       []domain.Category
-	Categories []service.CategoryOption
-	Products   []domain.Product
+	Tree               []domain.Category
+	Categories         []service.CategoryOption
+	Products           []domain.Product
+	ProductsByCategory map[string][]domain.Product
 }
 
 func (s *Server) categories(w http.ResponseWriter, r *http.Request) {
@@ -35,11 +36,16 @@ func (s *Server) categories(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no se pudieron cargar los productos", http.StatusInternalServerError)
 		return
 	}
+	byCategory := make(map[string][]domain.Product, len(options))
+	for _, product := range products {
+		byCategory[product.CategoryID] = append(byCategory[product.CategoryID], product)
+	}
 	s.render(w, r, "categories.html", categoriesPage{
-		baseData:   s.base(ctx, r, "Gestión de categorías", "categories"),
-		Tree:       tree,
-		Categories: options,
-		Products:   products,
+		baseData:           s.base(ctx, r, "Gestión de categorías", "categories"),
+		Tree:               tree,
+		Categories:         options,
+		Products:           products,
+		ProductsByCategory: byCategory,
 	}, http.StatusOK)
 }
 

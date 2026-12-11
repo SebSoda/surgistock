@@ -46,37 +46,31 @@
         </div>
       </header>
 
+      {{$rootProducts := index $.ProductsByCategory .ID}}
+      {{if $rootProducts}}
+      <details class="category-products">
+        <summary>Productos directos ({{len $rootProducts}})</summary>
+        <div class="table-scroll">
+          <table class="table compact">
+            <thead><tr><th>Código</th><th>Producto</th><th class="center">Stock</th><th class="right">Precio USD</th></tr></thead>
+            <tbody>
+              {{range $rootProducts}}
+              <tr class="row-link" data-row-href="/productos/{{.ID}}">
+                <td class="nowrap"><span class="sku">{{.SKU}}</span></td>
+                <td class="strong">{{.Name}}</td>
+                <td class="center"><span class="status {{stockClass .}}">{{.Stock}}</span></td>
+                <td class="right mono">{{if .PriceUSDCents}}${{usd .PriceUSDCents}}{{else}}<span class="muted">—</span>{{end}}</td>
+              </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {{end}}
+
       {{if .Children}}
       <div class="subgrid">
-        {{range .Children}}
-        <article class="subnode">
-          <div class="subnode-head">
-            <div>
-              <h3>{{.Name}}</h3>
-              <span class="muted small">{{.ProductCount}} producto{{if ne .ProductCount 1}}s{{end}}</span>
-            </div>
-            <span class="tag">{{.TotalCount}}</span>
-          </div>
-          <div class="subnode-actions">
-            <button class="btn btn-ghost btn-sm" type="button" data-category-rename
-                    data-id="{{.ID}}" data-name="{{.Name}}">Renombrar</button>
-            <details class="row-danger">
-              <summary class="btn btn-ghost btn-sm danger-text">Eliminar</summary>
-              <form method="post" action="/categorias/{{.ID}}/eliminar" class="stack row-danger-form"
-                    data-confirm="¿Eliminar la subcategoría {{.Name}}?" data-confirm-label="Eliminar subcategoría">
-                {{$childID := .ID}}
-                <label class="field"><span>Destino de los productos</span>
-                  <select name="destination_id" aria-label="Destino de los productos">
-                    <option value="">— Anexar a la categoría principal —</option>
-                    {{range $.Categories}}{{if ne .ID $childID}}<option value="{{.ID}}">{{.Label}}</option>{{end}}{{end}}
-                  </select>
-                </label>
-                <button class="btn btn-danger btn-sm" type="submit">Eliminar subcategoría</button>
-              </form>
-            </details>
-          </div>
-        </article>
-        {{end}}
+        {{range .Children}}{{template "category-node" (dict "Category" . "Root" $)}}{{end}}
       </div>
       {{else}}
       <p class="muted small">Sin subcategorías: los productos se anexan directamente a este nivel.</p>
@@ -174,4 +168,67 @@
     </footer>
   </form>
 </dialog>
+{{end}}
+
+{{define "category-node"}}
+{{$cat := .Category}}
+{{$root := .Root}}
+<article class="subnode">
+  <div class="subnode-head">
+    <div>
+      <h3>{{$cat.Name}}</h3>
+      <span class="muted small">{{$cat.ProductCount}} producto{{if ne $cat.ProductCount 1}}s{{end}}</span>
+    </div>
+    <span class="tag">{{$cat.TotalCount}} total</span>
+  </div>
+
+  {{$products := index $root.ProductsByCategory $cat.ID}}
+  {{if $products}}
+  <details class="category-products">
+    <summary>Ver productos ({{len $products}})</summary>
+    <div class="table-scroll">
+      <table class="table compact">
+        <thead><tr><th>Código</th><th>Producto</th><th class="center">Stock</th><th class="right">Precio USD</th></tr></thead>
+        <tbody>
+          {{range $products}}
+          <tr class="row-link" data-row-href="/productos/{{.ID}}">
+            <td class="nowrap"><span class="sku">{{.SKU}}</span></td>
+            <td class="strong">{{.Name}}</td>
+            <td class="center"><span class="status {{stockClass .}}">{{.Stock}}</span></td>
+            <td class="right mono">{{if .PriceUSDCents}}${{usd .PriceUSDCents}}{{else}}<span class="muted">—</span>{{end}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {{else}}
+  <p class="category-empty">Sin productos directos en esta categoría.</p>
+  {{end}}
+
+  <div class="subnode-actions">
+    <button class="btn btn-ghost btn-sm" type="button" data-category-rename
+            data-id="{{$cat.ID}}" data-name="{{$cat.Name}}">Renombrar</button>
+    <details class="row-danger">
+      <summary class="btn btn-ghost btn-sm danger-text">Eliminar</summary>
+      <form method="post" action="/categorias/{{$cat.ID}}/eliminar" class="stack row-danger-form"
+            data-confirm="¿Eliminar la subcategoría {{$cat.Name}}?" data-confirm-label="Eliminar subcategoría">
+        {{$childID := $cat.ID}}
+        <label class="field"><span>Destino de los productos</span>
+          <select name="destination_id" aria-label="Destino de los productos">
+            <option value="">— Anexar a la categoría principal —</option>
+            {{range $root.Categories}}{{if ne .ID $childID}}<option value="{{.ID}}">{{.Label}}</option>{{end}}{{end}}
+          </select>
+        </label>
+        <button class="btn btn-danger btn-sm" type="submit">Eliminar subcategoría</button>
+      </form>
+    </details>
+  </div>
+
+  {{if $cat.Children}}
+  <div class="subgrid nested">
+    {{range $cat.Children}}{{template "category-node" (dict "Category" . "Root" $root)}}{{end}}
+  </div>
+  {{end}}
+</article>
 {{end}}

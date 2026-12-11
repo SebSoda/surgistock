@@ -23,7 +23,7 @@
         </thead>
         <tbody>
           {{range .Documents}}
-          <tr>
+          <tr class="row-link" data-row-href="/documentos/{{.ID}}">
             <td><a class="mono" href="/documentos/{{.ID}}">{{.InternalNumber}}</a></td>
             <td class="small">{{if .IssuedAt}}{{date .IssuedAt}}{{else}}—{{end}}</td>
             <td>{{if .CustomerName}}{{.CustomerName}}{{else}}Consumidor final{{end}}</td>

@@ -314,6 +314,7 @@ type baseData struct {
 	CanManageUsers    bool
 	CanWriteInventory bool
 	SearchQuery       string
+	ShowBack          bool
 }
 
 func (s *Server) base(ctx context.Context, r *http.Request, title, active string) baseData {
@@ -341,6 +342,7 @@ func (s *Server) base(ctx context.Context, r *http.Request, title, active string
 		Year:           time.Now().Year(),
 		PendingImports: s.svc.PendingImportsCount(ctx),
 		SearchQuery:    strings.TrimSpace(r.URL.Query().Get("q")),
+		ShowBack:       r.URL.Path != "/" && r.URL.Path != "/panel",
 	}
 	if sess, user, ok := sessionFrom(ctx); ok {
 		data.User = &user

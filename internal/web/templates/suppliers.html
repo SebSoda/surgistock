@@ -31,7 +31,7 @@
         </thead>
         <tbody>
           {{range .Suppliers}}
-          <tr>
+          <tr class="row-link" data-row-href="/proveedores/{{.ID}}">
             <td><a class="strong" href="/proveedores/{{.ID}}">{{.Name}}</a></td>
             <td class="mono small">{{if .TaxID}}{{.TaxID}}{{else}}<span class="muted">—</span>{{end}}</td>
             <td class="small">{{if .Contact}}{{.Contact}}{{else}}<span class="muted">—</span>{{end}}</td>

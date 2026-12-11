@@ -37,7 +37,7 @@
         <thead><tr><th>Factura</th><th>Fecha</th><th class="right">Total USD</th><th class="right">Pagado</th><th class="right">Saldo</th><th>Estado</th><th></th></tr></thead>
         <tbody>
           {{range .Invoices}}
-          <tr>
+          <tr class="row-link" data-row-href="/importaciones/{{.ID}}">
             <td class="mono">{{if .InvoiceNumber}}{{.InvoiceNumber}}{{else}}{{.ID}}{{end}}</td>
             <td>{{if .ReceiptDate}}{{date .ReceiptDate}}{{else}}<span class="muted small">{{datetime .CreatedAt}}</span>{{end}}</td>
             <td class="right mono">{{if eq .Status "confirmado"}}${{money .PayableTotalUSDCents}}{{else if .TotalUSDCents}}${{usd .TotalUSDCents}}{{else}}—{{end}}</td>
@@ -77,12 +77,13 @@
     {{if .Products}}
     <div class="table-scroll">
       <table class="table compact">
-        <thead><tr><th>Código</th><th>Producto</th><th>Código proveedor</th><th class="right">Último precio</th><th>Última compra</th><th class="right">Facturas</th><th class="right">Stock</th></tr></thead>
+        <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Código proveedor</th><th class="right">Último precio</th><th>Última compra</th><th class="right">Facturas</th><th class="right">Stock</th></tr></thead>
         <tbody>
           {{range .Products}}
-          <tr>
+          <tr class="row-link" data-row-href="/productos/{{.ProductID}}">
             <td class="nowrap"><a class="sku" href="/productos/{{.ProductID}}">{{.SKU}}</a></td>
-            <td>{{.Name}}<div class="small muted">{{.CategoryName}}</div></td>
+            <td>{{.Name}}</td>
+            <td class="small">{{if .CategoryName}}{{.CategoryName}}{{else}}<span class="muted">—</span>{{end}}</td>
             <td class="mono small">{{if .SupplierRef}}{{.SupplierRef}}{{else}}—{{end}}</td>
             <td class="right mono">{{if .LastPriceUSDCents}}${{usd .LastPriceUSDCents}}{{else}}—{{end}}</td>
             <td class="small">{{if .LastPurchaseAt}}{{date .LastPurchaseAt}}{{else}}—{{end}}</td>

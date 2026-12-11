@@ -29,7 +29,9 @@
           <tr>
             <th>Usuario</th>
             <th>Nombre</th>
-            <th>Rol y funciones</th>
+            <th>Correo</th>
+            <th>Rol</th>
+            <th>Funciones</th>
             <th>Estado</th>
             <th>Último acceso</th>
             <th></th>
@@ -39,8 +41,10 @@
           {{range .Users}}
           <tr>
             <td class="mono">{{.Username}}</td>
-            <td>{{.DisplayName}}{{if .Email}}<div class="small muted">{{.Email}}</div>{{end}}</td>
-            <td><span class="tag">{{roleLabel .Role}}</span><div class="small muted">{{roleSummary .Role}}</div></td>
+            <td>{{.DisplayName}}</td>
+            <td class="small">{{if .Email}}{{.Email}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td><span class="tag">{{roleLabel .Role}}</span></td>
+            <td class="small">{{roleSummary .Role}}</td>
             <td>{{if .IsActive}}<span class="tag tag-ok">activo</span>{{else}}<span class="tag danger-tag">inactivo</span>{{end}}</td>
             <td class="small">{{datetimePtr .LastLoginAt}}</td>
             <td class="cell-actions">

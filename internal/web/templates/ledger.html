@@ -83,7 +83,7 @@
           </thead>
           <tbody>
             {{range .Entries}}
-            <tr>
+            <tr {{if .DocumentID}}class="row-link" data-row-href="/documentos/{{.DocumentID}}"{{else if .ImportID}}class="row-link" data-row-href="/importaciones/{{.ImportID}}"{{end}}>
               <td class="small nowrap">{{date .Date}}</td>
               <td>
                 {{if eq .Kind "cobro"}}<span class="tag tag-ok">Cobro</span>
@@ -238,6 +238,7 @@
         <thead>
           <tr>
             <th>Producto / servicio</th>
+            <th>Código</th>
             <th>Categoría</th>
             <th class="right">Unidades</th>
             <th class="right">Ingresos</th>
@@ -246,13 +247,13 @@
         </thead>
         <tbody>
           {{range .Products}}
-          <tr>
+          <tr {{if .ProductID}}class="row-link" data-row-href="/productos/{{.ProductID}}"{{end}}>
             <td>
               <div class="movement-copy">
                 <strong>{{.Name}}</strong>
-                <span class="muted small">{{if .SKU}}{{.SKU}}{{else}}Servicio / operación{{end}}</span>
               </div>
             </td>
+            <td class="mono small">{{if .SKU}}{{.SKU}}{{else}}<span class="muted">—</span>{{end}}</td>
             <td class="small">{{if .CategoryName}}{{.CategoryName}}{{else}}<span class="muted">—</span>{{end}}</td>
             <td class="right mono">{{.Units}}</td>
             <td class="right mono">${{money .RevenueUSD}}</td>
@@ -262,13 +263,13 @@
             {{end}}
           </tr>
           {{else}}
-          <tr><td colspan="{{if .CanSeeCosts}}6{{else}}4{{end}}" class="muted small">No hay ventas registradas en el período.</td></tr>
+          <tr><td colspan="{{if .CanSeeCosts}}7{{else}}5{{end}}" class="muted small">No hay ventas registradas en el período.</td></tr>
           {{end}}
         </tbody>
         {{if .Products}}
         <tfoot>
           <tr>
-            <td colspan="2" class="right strong">Totales</td>
+            <td colspan="3" class="right strong">Totales</td>
             <td class="right mono strong">{{.ProductUnits}}</td>
             <td class="right mono strong">${{money .ProductRevenue}}</td>
             {{if .CanSeeCosts}}

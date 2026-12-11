@@ -248,6 +248,9 @@
 
     movements.forEach(function (movement) {
       var row = document.createElement("tr");
+      row.className = "row-link";
+      row.setAttribute("data-row-href", "/productos/" + movement.product_id);
+      row.tabIndex = 0;
 
       var productCell = cell(row);
       var wrap = document.createElement("div");
@@ -261,15 +264,12 @@
       strong.textContent = movement.name;
       link.appendChild(strong);
       copy.appendChild(link);
-      var meta = document.createElement("span");
-      meta.className = "muted small";
-      var parts = [movement.sku, movement.category];
-      if (movement.lot) parts.push("lote " + movement.lot);
-      meta.textContent = parts.filter(Boolean).join(" · ");
-      copy.appendChild(meta);
       wrap.appendChild(copy);
       productCell.appendChild(wrap);
 
+      cell(row, "mono small nowrap").textContent = movement.sku || "—";
+      cell(row, "small").textContent = movement.category || "—";
+      cell(row, "mono small").textContent = movement.lot || "—";
       cell(row, "small nowrap").textContent = movement.date;
       cell(row, "right mono strong").textContent = movement.quantity;
 

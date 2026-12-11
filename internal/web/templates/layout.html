@@ -168,7 +168,14 @@
       </div>
     </header>
 
-    <main class="app-content">
+    {{$showBack := and .User .ShowBack}}
+    {{if $showBack}}
+    <a class="floating-back" href="/" data-back title="Volver" aria-label="Volver a la página anterior">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+    </a>
+    {{end}}
+
+    <main class="app-content{{if $showBack}} has-back{{end}}">
       {{if .Flash}}
       <div class="flash {{if eq .FlashKind "err"}}flash-err{{else}}flash-ok{{end}}" role="status">
         <span>{{.Flash}}</span>

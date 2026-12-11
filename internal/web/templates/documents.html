@@ -48,11 +48,11 @@
     <div class="table-scroll">
       <table class="table compact">
         <thead>
-          <tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Tipo</th><th>Estado</th><th class="right">Total</th><th class="right">Saldo</th><th>Fiscal</th></tr>
+          <tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Tipo</th><th>Estado</th><th class="right">Total</th><th class="right">Saldo</th><th>Fiscal</th><th>Nro. control</th></tr>
         </thead>
         <tbody>
           {{range .Documents}}
-          <tr>
+          <tr class="row-link" data-row-href="/documentos/{{.ID}}">
             <td><a class="mono" href="/documentos/{{.ID}}">{{.InternalNumber}}</a></td>
             <td class="small">{{if .IssuedAt}}{{date .IssuedAt}}{{else}}{{date .CreatedAt}}{{end}}</td>
             <td>{{if .CustomerName}}{{.CustomerName}}{{else}}<span class="muted">Consumidor final</span>{{end}}</td>
@@ -60,10 +60,11 @@
             <td><span class="tag {{if eq .Status "anulada"}}danger-tag{{else if eq .Status "pagada"}}tag-ok{{else if eq .Status "emitida"}}tag-primary{{end}}">{{docStatus .Status}}</span></td>
             <td class="right mono">${{money .TotalUSD}}</td>
             <td class="right mono">{{if gt .BalanceUSD 0}}<strong>${{money .BalanceUSD}}</strong>{{else}}<span class="muted">—</span>{{end}}</td>
-            <td class="small">{{if .IsFiscal}}<span class="tag tag-ok">{{.FiscalControl}}</span>{{else}}<span class="tag">no fiscal</span>{{end}}</td>
+            <td class="small">{{if .IsFiscal}}<span class="tag tag-ok">fiscal</span>{{else}}<span class="tag">no fiscal</span>{{end}}</td>
+            <td class="mono small">{{if .FiscalControl}}{{.FiscalControl}}{{else}}<span class="muted">—</span>{{end}}</td>
           </tr>
           {{else}}
-          <tr><td colspan="8" class="muted small">Sin documentos para los filtros seleccionados.</td></tr>
+          <tr><td colspan="9" class="muted small">Sin documentos para los filtros seleccionados.</td></tr>
           {{end}}
         </tbody>
       </table>

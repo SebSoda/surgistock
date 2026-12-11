@@ -44,6 +44,7 @@
             <th>Usuario</th>
             <th>Acción</th>
             <th>Entidad</th>
+            <th>ID entidad</th>
             <th>Detalle</th>
             <th>Origen</th>
           </tr>
@@ -54,7 +55,8 @@
             <td class="small mono">{{datetime .CreatedAt}}</td>
             <td class="small">{{if .UserName}}{{.UserName}}{{else}}<span class="muted">sistema</span>{{end}}</td>
             <td><span class="tag">{{.Action}}</span></td>
-            <td class="small"><span class="mono">{{.Entity}}</span><div class="muted mono">{{.EntityID}}</div></td>
+            <td class="small mono">{{.Entity}}</td>
+            <td class="small mono">{{if .EntityID}}{{.EntityID}}{{else}}<span class="muted">—</span>{{end}}</td>
             <td>
               {{if or .BeforeJSON .AfterJSON}}
               <details class="audit-detail">
@@ -67,7 +69,7 @@
             <td class="small mono">{{if .IP}}{{.IP}}{{else}}—{{end}}</td>
           </tr>
           {{else}}
-          <tr><td colspan="6" class="muted small">Sin eventos para los filtros seleccionados.</td></tr>
+          <tr><td colspan="7" class="muted small">Sin eventos para los filtros seleccionados.</td></tr>
           {{end}}
         </tbody>
       </table>

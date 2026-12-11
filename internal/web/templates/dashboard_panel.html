@@ -135,6 +135,9 @@
           <thead>
             <tr>
               <th>Insumo</th>
+              <th>Código</th>
+              <th>Categoría</th>
+              <th>Lote</th>
               <th>Fecha</th>
               <th class="right">Cantidad</th>
               <th>Estado</th>
@@ -143,7 +146,7 @@
           </thead>
           <tbody id="panel-movements">
             {{range .Initial.Movements}}
-            <tr>
+            <tr class="row-link" data-row-href="/productos/{{.ProductID}}">
               <td>
                 <div class="movement-product">
                   <span class="product-thumb sm">
@@ -151,17 +154,19 @@
                   </span>
                   <div class="movement-copy">
                     <a href="/productos/{{.ProductID}}"><strong>{{.Name}}</strong></a>
-                    <span class="muted small">{{.SKU}}{{if .CategoryName}} · {{.CategoryName}}{{end}}{{if .LotCode}} · lote {{.LotCode}}{{end}}</span>
                   </div>
                 </div>
               </td>
+              <td class="mono small nowrap">{{.SKU}}</td>
+              <td class="small">{{if .CategoryName}}{{.CategoryName}}{{else}}<span class="muted">—</span>{{end}}</td>
+              <td class="mono small">{{if .LotCode}}{{.LotCode}}{{else}}<span class="muted">—</span>{{end}}</td>
               <td class="small nowrap">{{.DateLabel}}</td>
               <td class="right mono strong">{{.Quantity}}</td>
               <td><span class="tag tone-{{.Tone}}">{{.TypeLabel}}</span></td>
               <td class="small">{{.Destination}}</td>
             </tr>
             {{else}}
-            <tr><td colspan="5" class="muted small">Sin movimientos registrados en el período.</td></tr>
+            <tr><td colspan="8" class="muted small">Sin movimientos registrados en el período.</td></tr>
             {{end}}
           </tbody>
         </table>

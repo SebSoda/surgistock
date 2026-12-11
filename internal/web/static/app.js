@@ -169,6 +169,12 @@
     if (closer) {
       event.preventDefault();
       closeDialog(closer.closest("dialog"));
+      return;
+    }
+    var rowHref = rowHrefFromEvent(event);
+    if (rowHref) {
+      event.preventDefault();
+      window.location.assign(rowHref);
     }
   });
 
@@ -227,6 +233,48 @@
     button.setAttribute("data-label", button.textContent);
     button.textContent = "Guardando…";
     window.setTimeout(function () { button.disabled = true; }, 0);
+  });
+
+  // Botón flotante de volver: usa el historial cuando existe.
+  var backButton = document.querySelector("[data-back]");
+  if (backButton) {
+    backButton.addEventListener("click", function (event) {
+      if (window.history.length > 1) {
+        event.preventDefault();
+        window.history.back();
+      }
+    });
+  }
+
+  // Filas navegables: toda la bandeja abre su ficha, salvo que el clic sea
+  // sobre un control, formulario o enlace propio de la fila.
+  var rowLinks = document.querySelectorAll("tr[data-row-href]");
+  for (var r = 0; r < rowLinks.length; r++) {
+    rowLinks[r].classList.add("row-link");
+    if (!rowLinks[r].hasAttribute("tabindex")) {
+      rowLinks[r].setAttribute("tabindex", "0");
+    }
+  }
+
+  function rowHrefFromEvent(event) {
+    var target = event.target;
+    if (!target || !target.closest) return null;
+    var row = target.closest("tr[data-row-href]");
+    if (!row) return null;
+    if (target.closest("a, button, input, select, textarea, label, form, summary, details")) return null;
+    var selection = window.getSelection ? String(window.getSelection()) : "";
+    if (selection.trim() !== "") return null;
+    return row.getAttribute("data-row-href");
+  }
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    var target = event.target;
+    if (!target || !target.matches || !target.matches("tr[data-row-href]")) return;
+    var href = target.getAttribute("data-row-href");
+    if (!href) return;
+    event.preventDefault();
+    window.location.assign(href);
   });
 
   // Imprimir / guardar PDF con el diálogo del navegador.

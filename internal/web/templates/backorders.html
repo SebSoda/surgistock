@@ -11,11 +11,11 @@
     <div class="table-scroll">
       <table class="table compact">
         <thead>
-          <tr><th>Documento</th><th>Cliente</th><th>Código</th><th>Producto</th><th class="right">Pendiente</th><th>Entrega estimada</th><th>Operación</th><th></th></tr>
+          <tr><th>Documento</th><th>Cliente</th><th>Código</th><th>Producto</th><th class="right">Pendiente</th><th>Entrega estimada</th><th>Fecha operación</th><th></th></tr>
         </thead>
         <tbody>
           {{range .Backorders}}
-          <tr>
+          <tr class="row-link" data-row-href="/documentos/{{.DocumentID}}">
             <td><a class="mono" href="/documentos/{{.DocumentID}}">{{.DocumentNumber}}</a></td>
             <td>{{if .CustomerName}}{{.CustomerName}}{{else}}<span class="muted">Consumidor final</span>{{end}}</td>
             <td class="nowrap">{{if .ProductSKU}}<a class="sku" href="/productos/{{.ProductID}}">{{.ProductSKU}}</a>{{else}}<span class="muted">—</span>{{end}}</td>

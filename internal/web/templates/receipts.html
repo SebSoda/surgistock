@@ -20,17 +20,19 @@
           <tr>
             <th>Foto</th>
             <th>Estado</th>
+            <th class="center">Progreso</th>
             <th>Proveedor</th>
+            <th>Factura</th>
             <th>Fecha</th>
             <th class="right">Total USD</th>
             <th>Pago</th>
-            <th>Ítems</th>
+            <th class="right">Ítems</th>
             <th></th>
           </tr>
         </thead>
         <tbody>
           {{range .Imports}}
-          <tr>
+          <tr class="row-link" data-row-href="/importaciones/{{.ID}}">
             <td>
               {{if .ImagePaths}}
               <a href="/importaciones/{{.ID}}" class="thumb-sm" title="Ver importación">
@@ -42,15 +44,14 @@
             </td>
             <td>
               {{if .Processing}}
-              <span class="tag import-status status-pendiente">procesando · {{.Progress}}%</span>
+              <span class="tag import-status status-pendiente">procesando</span>
               {{else}}
               <span class="tag import-status status-{{.Status}}">{{.Status}}</span>
               {{end}}
             </td>
-            <td>
-              {{if .Vendor}}{{.Vendor}}{{else}}<span class="muted">—</span>{{end}}
-              {{if .InvoiceNumber}}<div class="muted small mono">{{.InvoiceNumber}}</div>{{end}}
-            </td>
+            <td class="center mono small">{{if .Processing}}{{.Progress}}%{{else}}—{{end}}</td>
+            <td>{{if .Vendor}}{{.Vendor}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td class="mono small">{{if .InvoiceNumber}}{{.InvoiceNumber}}{{else}}<span class="muted">—</span>{{end}}</td>
             <td>{{if .ReceiptDate}}{{date .ReceiptDate}}{{else}}<span class="muted small">{{datetime .CreatedAt}}</span>{{end}}</td>
             <td class="right mono">{{if eq .Status "confirmado"}}${{money .PayableTotalUSDCents}}{{else if .TotalUSDCents}}${{usd .TotalUSDCents}}{{else}}<span class="muted">—</span>{{end}}</td>
             <td>

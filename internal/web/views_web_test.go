@@ -278,3 +278,76 @@ func TestPanelShowsDesignSystemUnitsAndBadges(t *testing.T) {
 		}
 	}
 }
+
+func TestUIStandardizationAndCategoriesExpansion(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := context.Background()
+	cat, err := ts.svc.CreateCategory(ctx, "Instrumental visual", "")
+	if err != nil {
+		t.Fatalf("categoría: %v", err)
+	}
+	product, err := ts.svc.CreateProduct(ctx, service.CreateProductInput{
+		Name: "Pinza visual", CategoryID: cat.ID, Stock: 1,
+	})
+	if err != nil {
+		t.Fatalf("producto: %v", err)
+	}
+	child, err := ts.svc.CreateCategory(ctx, "Subcategoría visual", cat.ID)
+	if err != nil {
+		t.Fatalf("subcategoría: %v", err)
+	}
+	grandchild, err := ts.svc.CreateCategory(ctx, "Nieta visual", child.ID)
+	if err != nil {
+		t.Fatalf("categoría anidada: %v", err)
+	}
+	if _, err := ts.svc.CreateProduct(ctx, service.CreateProductInput{
+		Name: "Producto anidado", CategoryID: grandchild.ID, Stock: 1,
+	}); err != nil {
+		t.Fatalf("producto anidado: %v", err)
+	}
+	total := int64(1000)
+	if _, err := ts.svc.CreateManualReceipt(ctx, service.ManualReceiptInput{
+		Header: service.ReceiptHeaderInput{
+			Vendor: "Proveedor visual", Currency: "USD", TotalUSDCents: &total,
+		},
+		Items: []service.ReceiptItemInput{{
+			Name: "Insumo visual", Quantity: 1, UnitPriceUSDCents: &total, LineTotalUSDCents: &total,
+		}},
+	}); err != nil {
+		t.Fatalf("importación de prueba: %v", err)
+	}
+	if imports, err := ts.svc.ListReceiptImports(ctx, 50); err != nil || len(imports) == 0 {
+		t.Fatalf("la importación de prueba no quedó en la bandeja: %v %d", err, len(imports))
+	}
+
+	checks := []struct {
+		path   string
+		marker string
+	}{
+		{"/", `data-row-href="/productos/`},
+		{"/categorias", `category-products`},
+		{"/categorias", product.Name},
+		{"/categorias", "Producto anidado"},
+		{"/documentos", `<th>Nro. control</th>`},
+		{"/importaciones", `<th>Factura</th>`},
+		{"/importaciones", `Progreso`},
+		{"/importaciones", `data-row-href="/importaciones/`},
+		{"/usuarios", `<th>Correo</th>`},
+		{"/usuarios", `<th>Funciones</th>`},
+		{"/auditoria", `<th>ID entidad</th>`},
+		{"/panel", `<th>Lote</th>`},
+	}
+	for _, check := range checks {
+		body := ts.get(t, check.path).Body.String()
+		if !strings.Contains(body, check.marker) {
+			t.Fatalf("%s no contiene %q", check.path, check.marker)
+		}
+	}
+
+	if body := ts.get(t, "/categorias").Body.String(); !strings.Contains(body, "floating-back") {
+		t.Fatal("las vistas internas deben mostrar el botón flotante de volver")
+	}
+	if body := ts.get(t, "/").Body.String(); strings.Contains(body, "floating-back") {
+		t.Fatal("el catálogo principal no debe mostrar el botón de volver")
+	}
+}
