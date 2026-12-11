@@ -33,14 +33,16 @@ type receiptFormPage struct {
 
 type receiptDetailPage struct {
 	baseData
-	Import     domain.ReceiptImport
-	Registered []domain.ReceiptImportItem // coincidencias con el catálogo
-	NewItems   []domain.ReceiptImportItem // sin coincidencia: se crearán
-	Done       []domain.ReceiptImportItem // importados o descartados
-	Categories []service.CategoryOption
-	Products   []domain.Product
-	HasKey     bool
-	Prompt     string
+	Import      domain.ReceiptImport
+	Registered  []domain.ReceiptImportItem // coincidencias con el catálogo
+	NewItems    []domain.ReceiptImportItem // sin coincidencia: se crearán
+	Done        []domain.ReceiptImportItem // importados o descartados
+	Categories  []service.CategoryOption
+	Products    []domain.Product
+	Payments    []domain.SupplierPayment
+	HasKey      bool
+	Prompt      string
+	OpenPayment bool
 }
 
 // receipts — GET /importaciones — bandeja de importaciones.
@@ -212,14 +214,20 @@ func (s *Server) receiptDetail(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Error("listar productos para la revisión del recibo", "err", err)
 	}
+	payments, err := s.svc.Store().ListSupplierPayments(ctx, id)
+	if err != nil {
+		s.log.Error("listar pagos del recibo", "err", err)
+	}
 
 	page := receiptDetailPage{
-		baseData:   s.base(ctx, r, "Recibo "+imp.ID, "imports"),
-		Import:     imp,
-		Categories: categories,
-		Products:   products,
-		HasKey:     s.svc.HasGeminiKey(ctx),
-		Prompt:     service.ReceiptPrompt(),
+		baseData:    s.base(ctx, r, "Recibo "+imp.ID, "imports"),
+		Import:      imp,
+		Categories:  categories,
+		Products:    products,
+		Payments:    payments,
+		HasKey:      s.svc.HasGeminiKey(ctx),
+		Prompt:      service.ReceiptPrompt(),
+		OpenPayment: r.URL.Query().Get("pago") == "1",
 	}
 	if imp.Status == "pendiente" && !imp.Processing() {
 		matched, err := s.svc.MatchReceiptItems(ctx, imp, items)

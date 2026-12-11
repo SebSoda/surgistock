@@ -126,32 +126,79 @@ type ReceiptAttempt struct {
 // ReceiptImport es una importación de recibo vía Gemini, con su bandeja.
 // La cabecera representa la factura digitalizada y es editable por el usuario.
 type ReceiptImport struct {
+	ID                   string
+	Status               string // pendiente | confirmado | fallido
+	Stage                string // queued | requesting | retrying | parsing | done
+	Progress             int    // 0..100
+	ActiveModel          string // modelo que se está probando ahora mismo
+	SupplierID           string
+	Vendor               string
+	VendorTaxID          string
+	VendorContact        string
+	InvoiceNumber        string
+	Currency             string
+	ExchangeRateMicros   *int64
+	ReceiptDate          *time.Time
+	SubtotalUSDCents     *int64
+	TaxUSDCents          *int64
+	TotalUSDCents        *int64
+	Notes                string
+	ImagePaths           []string
+	RawResponse          *string
+	ErrorMessage         string
+	ProductCount         int
+	Model                string
+	Attempts             []ReceiptAttempt
+	CreatedAt            time.Time
+	EditedAt             *time.Time
+	ConfirmedAt          *time.Time
+	LinesTotalUSDCents   int64
+	PayableTotalUSDCents int64
+	PaidUSDCents         int64
+	PaymentStatus        string
+	Payments             []SupplierPayment
+}
+
+// SupplierPayment es un pago total o parcial a una factura de compra.
+type SupplierPayment struct {
 	ID                 string
-	Status             string // pendiente | confirmado | fallido
-	Stage              string // queued | requesting | retrying | parsing | done
-	Progress           int    // 0..100
-	ActiveModel        string // modelo que se está probando ahora mismo
-	SupplierID         string
-	Vendor             string
-	VendorTaxID        string
-	VendorContact      string
-	InvoiceNumber      string
+	ImportID           string
+	AmountCents        int64
 	Currency           string
 	ExchangeRateMicros *int64
-	ReceiptDate        *time.Time
-	SubtotalUSDCents   *int64
-	TaxUSDCents        *int64
-	TotalUSDCents      *int64
-	Notes              string
-	ImagePaths         []string
-	RawResponse        *string
-	ErrorMessage       string
-	ProductCount       int
-	Model              string
-	Attempts           []ReceiptAttempt
+	AmountUSDCents     int64
+	Method             string
+	Reference          string
+	ReceiptFilename    string
+	ReceiptMime        string
+	PaidAt             time.Time
 	CreatedAt          time.Time
-	EditedAt           *time.Time
-	ConfirmedAt        *time.Time
+	UserID             string
+}
+
+// PayableBalance devuelve lo que falta pagar de una factura de compra.
+func (r ReceiptImport) PayableBalance() int64 {
+	balance := r.PayableTotalUSDCents - r.PaidUSDCents
+	if balance < 0 {
+		return 0
+	}
+	return balance
+}
+
+// SupplierPaymentStatusLabel nombre legible del estado de pago de una compra.
+func SupplierPaymentStatusLabel(status string) string {
+	switch status {
+	case "pendiente":
+		return "Pendiente"
+	case "parcial":
+		return "Pago parcial"
+	case "pagado":
+		return "Pagada"
+	case "por_conciliar":
+		return "Por conciliar"
+	default:
+		return status
+	}
 }
 
 // Processing indica si el análisis sigue en curso.

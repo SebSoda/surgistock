@@ -593,6 +593,11 @@ func (s *Service) saveHeader(ctx context.Context, importID string, header Receip
 		header.TotalUSDCents, header.Notes, formatTime(nowUTC()), importID); err != nil {
 		return fmt.Errorf("guardar cabecera del recibo: %w", err)
 	}
+	if postConfirm {
+		if err := s.refreshReceiptPayable(ctx, importID); err != nil {
+			return fmt.Errorf("recalcular costo de la factura: %w", err)
+		}
+	}
 	after := map[string]any{
 		"vendor":             header.Vendor,
 		"vendor_tax_id":      header.VendorTaxID,
@@ -1085,6 +1090,9 @@ func (s *Service) ConfirmReceiptImport(ctx context.Context, importID string, dec
 			formatTime(nowUTC()), importID); err != nil {
 			return domain.ReceiptImport{}, err
 		}
+		if err := s.refreshReceiptPayable(ctx, importID); err != nil {
+			return domain.ReceiptImport{}, err
+		}
 	}
 	if err := s.auditRow(ctx, "receipt_import", importID, "confirm",
 		map[string]string{"status": "pendiente"}, map[string]any{
@@ -1128,6 +1136,9 @@ func (s *Service) DiscardReceiptItem(ctx context.Context, importID, itemID strin
 		if _, err := s.st.DB().ExecContext(ctx,
 			`UPDATE receipt_imports SET status = 'confirmado', confirmed_at = ? WHERE id = ? AND status = 'pendiente'`,
 			formatTime(nowUTC()), importID); err != nil {
+			return err
+		}
+		if err := s.refreshReceiptPayable(ctx, importID); err != nil {
 			return err
 		}
 	}

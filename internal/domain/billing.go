@@ -318,6 +318,8 @@ func PaymentMethodLabel(method string) string {
 		return "Pago móvil"
 	case "tarjeta":
 		return "Tarjeta"
+	case "conciliacion":
+		return "Conciliación histórica"
 	default:
 		return method
 	}

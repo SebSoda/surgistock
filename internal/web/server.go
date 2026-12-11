@@ -68,7 +68,7 @@ func NewServer(svc *service.Service, uploadsDir, backupsDir string, log *slog.Lo
 		"suppliers.html", "supplier_detail.html", "settings.html",
 		"password.html", "users.html", "audit.html",
 		"customers.html", "documents.html", "document_new.html", "document_detail.html",
-		"receivables.html", "backorders.html"}
+		"receivables.html", "backorders.html", "ledger.html"}
 	for _, page := range pages {
 		t, err := template.New("layout").Funcs(templateFuncs()).ParseFS(assets,
 			"templates/layout.html", "templates/partials/*.html", "templates/"+page)
@@ -177,6 +177,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /proveedores/{id}", s.requirePermission(domain.PermReceiptsView, s.supplierDetail))
 	mux.HandleFunc("POST /proveedores", s.requirePermission(domain.PermReceiptsManage, s.supplierCreate))
 	mux.HandleFunc("POST /proveedores/{id}", s.requirePermission(domain.PermReceiptsManage, s.supplierUpdate))
+	mux.HandleFunc("POST /proveedores/conciliar", s.requireAnyPermission(s.supplierReconcile,
+		domain.PermReceiptsManage, domain.PermBillingManage))
+	mux.HandleFunc("GET /proveedores/pagos/{id}/comprobante", s.requireAnyPermission(s.supplierPaymentReceipt,
+		domain.PermReceiptsView, domain.PermBillingView))
+	mux.HandleFunc("POST /proveedores/pagos/{id}/comprobante", s.requireAnyPermission(s.supplierPaymentReceiptUpload,
+		domain.PermReceiptsManage, domain.PermBillingManage))
+	mux.HandleFunc("POST /importaciones/{id}/pagos", s.requireAnyPermission(s.supplierPaymentCreate,
+		domain.PermReceiptsManage, domain.PermBillingManage))
 
 	// Seguridad personal
 	mux.HandleFunc("GET /seguridad/password", s.passwordPage)
@@ -212,6 +220,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /por-pedir/{id}/completar", s.requireAnyPermission(s.backorderFulfill,
 		domain.PermBillingManage, domain.PermInventoryManage))
 	mux.HandleFunc("GET /cuentas-por-cobrar", s.requirePermission(domain.PermBillingView, s.receivablesPage))
+	mux.HandleFunc("GET /libro-contable", s.requirePermission(domain.PermBillingView, s.ledgerPage))
+	mux.HandleFunc("GET /libro-contable.csv", s.requirePermission(domain.PermBillingView, s.ledgerCSV))
 	mux.HandleFunc("GET /libros/ventas.csv", s.requirePermission(domain.PermBillingView, s.salesBookCSV))
 	mux.HandleFunc("GET /libros/compras.csv", s.requirePermission(domain.PermBillingView, s.purchasesBookCSV))
 
@@ -501,16 +511,17 @@ func templateFuncs() template.FuncMap {
 			}
 			return t.Local().Format("02/01/2006 15:04")
 		},
-		"roleLabel":       domain.RoleLabel,
-		"taxLabel":        domain.TaxKindLabel,
-		"docLabel":        domain.DocTypeLabel,
-		"docStatus":       domain.DocStatusLabel,
-		"payMethod":       domain.PaymentMethodLabel,
-		"customerKind":    domain.CustomerKindLabel,
-		"itemKindLabel":   domain.ItemKindLabel,
-		"fulfillment":     domain.FulfillmentLabel,
-		"backorderStatus": domain.BackorderStatusLabel,
-		"rifOK":           domain.RIFValid,
+		"roleLabel":         domain.RoleLabel,
+		"taxLabel":          domain.TaxKindLabel,
+		"docLabel":          domain.DocTypeLabel,
+		"docStatus":         domain.DocStatusLabel,
+		"payMethod":         domain.PaymentMethodLabel,
+		"customerKind":      domain.CustomerKindLabel,
+		"itemKindLabel":     domain.ItemKindLabel,
+		"fulfillment":       domain.FulfillmentLabel,
+		"backorderStatus":   domain.BackorderStatusLabel,
+		"supplierPayStatus": domain.SupplierPaymentStatusLabel,
+		"rifOK":             domain.RIFValid,
 		"money": func(cents int64) string {
 			return fmt.Sprintf("%.2f", float64(cents)/100)
 		},
@@ -567,6 +578,7 @@ func templateFuncs() template.FuncMap {
 			}
 			return t.Format("2006-01-02")
 		},
+		"today": func() string { return time.Now().Format("2006-01-02") },
 		"dict": func(values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
 				return nil, fmt.Errorf("dict requiere pares clave/valor")

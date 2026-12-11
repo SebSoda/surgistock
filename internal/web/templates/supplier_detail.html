@@ -20,29 +20,45 @@
 
   <div class="review-summary">
     <div class="review-item"><span>Facturas</span><strong>{{len .Invoices}}</strong></div>
+    <div class="review-item"><span>Total compras</span><strong>${{money .PayableTotal}}</strong></div>
+    <div class="review-item"><span>Pagado</span><strong class="ok-text">${{money .PaidTotal}}</strong></div>
+    <div class="review-item"><span>Saldo por pagar</span><strong class="{{if gt .BalanceTotal 0}}danger-text{{else}}ok-text{{end}}">${{money .BalanceTotal}}</strong></div>
     <div class="review-item"><span>Productos en común</span><strong>{{len .Products}}</strong></div>
-    <div class="review-item"><span>Alta en el directorio</span><strong>{{date .Supplier.CreatedAt}}</strong></div>
   </div>
 
   <section class="card card-tight table-card">
     <div class="card-head padded">
       <h2 class="card-title">Facturas registradas</h2>
-      <span class="muted small">Compras asociadas a este proveedor</span>
+      <span class="muted small">Compras y pagos asociados a este proveedor</span>
     </div>
     {{if .Invoices}}
     <div class="table-scroll">
       <table class="table compact">
-        <thead><tr><th>Factura</th><th>Fecha</th><th>Moneda</th><th class="right">Total USD</th><th class="center">Ítems</th><th>Estado</th><th></th></tr></thead>
+        <thead><tr><th>Factura</th><th>Fecha</th><th class="right">Total USD</th><th class="right">Pagado</th><th class="right">Saldo</th><th>Estado</th><th></th></tr></thead>
         <tbody>
           {{range .Invoices}}
           <tr>
             <td class="mono">{{if .InvoiceNumber}}{{.InvoiceNumber}}{{else}}{{.ID}}{{end}}</td>
             <td>{{if .ReceiptDate}}{{date .ReceiptDate}}{{else}}<span class="muted small">{{datetime .CreatedAt}}</span>{{end}}</td>
-            <td class="small">{{.Currency}}</td>
-            <td class="right mono">{{if .TotalUSDCents}}${{usd .TotalUSDCents}}{{else}}—{{end}}</td>
-            <td class="center mono">{{.ProductCount}}</td>
-            <td><span class="tag import-status status-{{.Status}}">{{.Status}}</span></td>
-            <td class="cell-actions"><a class="link" href="/importaciones/{{.ID}}">Abrir</a></td>
+            <td class="right mono">{{if eq .Status "confirmado"}}${{money .PayableTotalUSDCents}}{{else if .TotalUSDCents}}${{usd .TotalUSDCents}}{{else}}—{{end}}</td>
+            <td class="right mono">{{if eq .Status "confirmado"}}${{money .PaidUSDCents}}{{else}}—{{end}}</td>
+            <td class="right mono strong {{if and (eq .Status "confirmado") (gt .PayableBalance 0)}}danger-text{{end}}">{{if eq .Status "confirmado"}}${{money .PayableBalance}}{{else}}—{{end}}</td>
+            <td>
+              {{if eq .Status "confirmado"}}
+                {{if eq .PaymentStatus "pagado"}}<span class="tag tag-ok">Pagada</span>
+                {{else if eq .PaymentStatus "parcial"}}<span class="tag tag-warn">Pago parcial</span>
+                {{else if eq .PaymentStatus "por_conciliar"}}<span class="tag tag-lot">Por conciliar</span>
+                {{else}}<span class="tag">Pendiente</span>{{end}}
+              {{else}}
+                <span class="tag import-status status-{{.Status}}">{{.Status}}</span>
+              {{end}}
+            </td>
+            <td class="cell-actions">
+              {{if and (eq .Status "confirmado") (gt .PayableBalance 0) (or $.User.CanWriteReceipts $.User.CanWriteBilling)}}
+              <a class="btn btn-soft btn-sm" href="/importaciones/{{.ID}}?pago=1">Pagar</a>
+              {{end}}
+              <a class="link" href="/importaciones/{{.ID}}">Abrir</a>
+            </td>
           </tr>
           {{end}}
         </tbody>

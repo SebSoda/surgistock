@@ -31,6 +31,9 @@ var allowedImageMime = map[string]string{
 // safeFilename solo acepta los nombres que genera este propio servidor.
 var safeFilename = regexp.MustCompile(`^img_[0-9a-f]+\.(jpg|png|webp|gif)$`)
 
+// safePaymentFilename valida los comprobantes de pago a proveedores.
+var safePaymentFilename = regexp.MustCompile(`^pay_[0-9a-f]+\.(jpg|png|webp|gif)$`)
+
 // serveUploads entrega los archivos del directorio de subidas. El nombre está
 // validado por expresión regular: no hay path traversal posible.
 func (s *Server) serveUploads(w http.ResponseWriter, r *http.Request) {
@@ -76,6 +79,12 @@ func (s *Server) readUpload(fh *multipart.FileHeader) ([]byte, string, error) {
 // writeUpload persiste los bytes en el directorio de subidas con un nombre
 // generado en servidor y la extensión derivada del MIME real.
 func (s *Server) writeUpload(data []byte, mimeType string) (string, error) {
+	return s.writeUploadPrefixed(data, mimeType, "img_")
+}
+
+// writeUploadPrefixed permite reutilizar el almacenamiento para otros
+// comprobantes (por ejemplo, pagos a proveedores con prefijo pay_).
+func (s *Server) writeUploadPrefixed(data []byte, mimeType, prefix string) (string, error) {
 	ext, ok := allowedImageMime[mimeType]
 	if !ok {
 		return "", fmt.Errorf("formato no admitido (solo JPG, PNG, WebP o GIF)")
@@ -84,7 +93,7 @@ func (s *Server) writeUpload(data []byte, mimeType string) (string, error) {
 	if _, err := rand.Read(buf); err != nil {
 		return "", fmt.Errorf("no se pudo generar el nombre del archivo")
 	}
-	filename := "img_" + hex.EncodeToString(buf) + ext
+	filename := prefix + hex.EncodeToString(buf) + ext
 
 	if err := os.MkdirAll(s.uploadsDir, 0o755); err != nil {
 		return "", fmt.Errorf("no se pudo preparar el directorio de subidas")

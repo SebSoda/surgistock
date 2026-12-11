@@ -19,7 +19,9 @@ func (s *Store) ListReceiptImports(ctx context.Context, limit int) ([]domain.Rec
 		SELECT id, status, COALESCE(supplier_id, ''), vendor, vendor_tax_id, vendor_contact, invoice_number,
 		       currency, exchange_rate_micros, receipt_date, subtotal_usd_cents, tax_usd_cents, total_usd_cents,
 		       notes, image_paths, raw_response, error_message, product_count, model,
-		       stage, active_model, progress, attempts, created_at, edited_at, confirmed_at
+		       stage, active_model, progress, attempts, created_at, edited_at, confirmed_at,
+		       COALESCE(lines_total_usd_cents, 0), COALESCE(payable_total_usd_cents, 0),
+		       COALESCE(paid_usd_cents, 0), payment_status
 		FROM receipt_imports
 		ORDER BY created_at DESC, rowid DESC
 		LIMIT ?`, limit)
@@ -45,7 +47,9 @@ func (s *Store) GetReceiptImport(ctx context.Context, id string) (domain.Receipt
 		SELECT id, status, COALESCE(supplier_id, ''), vendor, vendor_tax_id, vendor_contact, invoice_number,
 		       currency, exchange_rate_micros, receipt_date, subtotal_usd_cents, tax_usd_cents, total_usd_cents,
 		       notes, image_paths, raw_response, error_message, product_count, model,
-		       stage, active_model, progress, attempts, created_at, edited_at, confirmed_at
+		       stage, active_model, progress, attempts, created_at, edited_at, confirmed_at,
+		       COALESCE(lines_total_usd_cents, 0), COALESCE(payable_total_usd_cents, 0),
+		       COALESCE(paid_usd_cents, 0), payment_status
 		FROM receipt_imports WHERE id = ?`, id)
 	imp, err := scanReceiptImport(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -131,7 +135,9 @@ func (s *Store) ListReceiptImportsBySupplier(ctx context.Context, supplierID str
 		SELECT id, status, COALESCE(supplier_id, ''), vendor, vendor_tax_id, vendor_contact, invoice_number,
 		       currency, exchange_rate_micros, receipt_date, subtotal_usd_cents, tax_usd_cents, total_usd_cents,
 		       notes, image_paths, raw_response, error_message, product_count, model,
-		       stage, active_model, progress, attempts, created_at, edited_at, confirmed_at
+		       stage, active_model, progress, attempts, created_at, edited_at, confirmed_at,
+		       COALESCE(lines_total_usd_cents, 0), COALESCE(payable_total_usd_cents, 0),
+		       COALESCE(paid_usd_cents, 0), payment_status
 		FROM receipt_imports
 		WHERE supplier_id = ?
 		ORDER BY COALESCE(receipt_date, created_at) DESC, created_at DESC
@@ -181,7 +187,8 @@ func scanReceiptImport(row ScanRow) (domain.ReceiptImport, error) {
 	if err := row.Scan(&imp.ID, &imp.Status, &imp.SupplierID, &imp.Vendor, &imp.VendorTaxID, &imp.VendorContact,
 		&imp.InvoiceNumber, &imp.Currency, &rate, &receiptDate, &subtotal, &tax, &total, &imp.Notes,
 		&imagesJSON, &raw, &errMsg, &imp.ProductCount, &imp.Model, &imp.Stage, &imp.ActiveModel,
-		&imp.Progress, &attemptsRaw, &created, &edited, &confirmed); err != nil {
+		&imp.Progress, &attemptsRaw, &created, &edited, &confirmed,
+		&imp.LinesTotalUSDCents, &imp.PayableTotalUSDCents, &imp.PaidUSDCents, &imp.PaymentStatus); err != nil {
 		return domain.ReceiptImport{}, err
 	}
 	if rate.Valid {

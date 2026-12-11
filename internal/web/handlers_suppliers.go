@@ -27,12 +27,15 @@ type suppliersPage struct {
 
 type supplierDetailPage struct {
 	baseData
-	Supplier  domain.Supplier
-	Invoices  []domain.ReceiptImport
-	Products  []domain.SupplierProduct
-	Form      supplierFormValues
-	Errors    service.FieldErrors
-	OpenModal bool
+	Supplier     domain.Supplier
+	Invoices     []domain.ReceiptImport
+	Products     []domain.SupplierProduct
+	Form         supplierFormValues
+	Errors       service.FieldErrors
+	OpenModal    bool
+	PayableTotal int64
+	PaidTotal    int64
+	BalanceTotal int64
 }
 
 func (s *Server) suppliersPage(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +63,7 @@ func (s *Server) supplierDetail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no se pudieron cargar los productos del proveedor", http.StatusInternalServerError)
 		return
 	}
-	s.render(w, r, "supplier_detail.html", supplierDetailPage{
+	page := supplierDetailPage{
 		baseData: s.base(ctx, r, sup.Name, "suppliers"),
 		Supplier: sup,
 		Invoices: invoices,
@@ -68,7 +71,16 @@ func (s *Server) supplierDetail(w http.ResponseWriter, r *http.Request) {
 		Form: supplierFormValues{
 			Name: sup.Name, TaxID: sup.TaxID, Contact: sup.Contact,
 		},
-	}, http.StatusOK)
+	}
+	for _, invoice := range invoices {
+		if invoice.Status != "confirmado" {
+			continue
+		}
+		page.PayableTotal += invoice.PayableTotalUSDCents
+		page.PaidTotal += invoice.PaidUSDCents
+	}
+	page.BalanceTotal = page.PayableTotal - page.PaidTotal
+	s.render(w, r, "supplier_detail.html", page, http.StatusOK)
 }
 
 func (s *Server) renderSuppliers(w http.ResponseWriter, r *http.Request, data suppliersPage, status int) {

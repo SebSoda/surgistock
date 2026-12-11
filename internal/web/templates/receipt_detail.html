@@ -19,6 +19,87 @@
     </div>
   </div>
 
+  {{if eq $imp.Status "confirmado"}}
+  <section class="card card-tight receipt-finance">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">Costo y pago de la factura</h2>
+        <span class="card-subtitle">Total de compra, pagos registrados y saldo con el proveedor</span>
+      </div>
+      {{if eq $imp.PaymentStatus "pagado"}}<span class="tag tag-ok">Pagada</span>
+      {{else if eq $imp.PaymentStatus "parcial"}}<span class="tag tag-warn">Pago parcial</span>
+      {{else if eq $imp.PaymentStatus "por_conciliar"}}<span class="tag tag-lot">Por conciliar</span>
+      {{else}}<span class="tag">Pendiente</span>{{end}}
+    </div>
+    <div class="finance-grid">
+      <div class="finance-item">
+        <span>Total factura</span>
+        <strong>${{money $imp.PayableTotalUSDCents}}</strong>
+      </div>
+      <div class="finance-item">
+        <span>Costo de líneas</span>
+        <strong>${{money $imp.LinesTotalUSDCents}}</strong>
+      </div>
+      <div class="finance-item">
+        <span>Pagado</span>
+        <strong class="ok-text">${{money $imp.PaidUSDCents}}</strong>
+      </div>
+      <div class="finance-item">
+        <span>Saldo</span>
+        <strong class="{{if gt $imp.PayableBalance 0}}danger-text{{else}}ok-text{{end}}">${{money $imp.PayableBalance}}</strong>
+      </div>
+    </div>
+    {{if gt $imp.PayableBalance 0}}
+      {{if or .User.CanWriteReceipts .User.CanWriteBilling}}
+      <div class="finance-actions">
+        <button class="btn btn-primary btn-sm" type="button" data-dialog-open="#supplier-payment-modal">
+          {{if eq $imp.PaymentStatus "por_conciliar"}}Conciliar pago{{else}}Registrar pago{{end}}
+        </button>
+      </div>
+      {{end}}
+    {{end}}
+  </section>
+
+  <section class="card card-tight table-card">
+    <div class="card-head padded">
+      <h2 class="card-title">Pagos a proveedor</h2>
+      <span class="muted small">{{len .Payments}} pago{{if ne (len .Payments) 1}}s{{end}}</span>
+    </div>
+    {{if .Payments}}
+    <div class="table-scroll">
+      <table class="data-table compact">
+        <thead><tr><th>Fecha</th><th class="right">Monto USD</th><th>Método</th><th>Referencia</th><th>Comprobante</th><th></th></tr></thead>
+        <tbody>
+          {{range .Payments}}
+          <tr>
+            <td class="small nowrap">{{date .PaidAt}}</td>
+            <td class="right mono strong">${{money .AmountUSDCents}}</td>
+            <td class="small">{{if .Method}}{{payMethod .Method}}{{else}}—{{end}}</td>
+            <td class="small">{{if .Reference}}{{.Reference}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td class="small">
+              {{if .ReceiptFilename}}
+              <a class="link" href="/proveedores/pagos/{{.ID}}/comprobante" target="_blank" rel="noopener">Ver comprobante</a>
+              {{else}}<span class="muted">Sin comprobante</span>{{end}}
+            </td>
+            <td class="cell-actions">
+              {{if or $.User.CanWriteReceipts $.User.CanWriteBilling}}
+              <form method="post" action="/proveedores/pagos/{{.ID}}/comprobante" enctype="multipart/form-data" class="inline-form receipt-attach">
+                <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,image/gif" required>
+                <button class="btn btn-ghost btn-sm" type="submit">{{if .ReceiptFilename}}Reemplazar{{else}}Adjuntar{{end}}</button>
+              </form>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="muted small padded">Todavía no hay pagos registrados para esta factura.</p>
+    {{end}}
+  </section>
+  {{end}}
+
   {{if $imp.Processing}}
   <section class="card card-tight progress-card" data-import-progress data-status-url="/importaciones/{{$imp.ID}}/estado">
     <div class="card-head">
@@ -369,4 +450,66 @@
   </details>
   {{end}}
 </div>
+
+{{if eq $imp.Status "confirmado"}}
+{{if gt $imp.PayableBalance 0}}
+{{if or .User.CanWriteReceipts .User.CanWriteBilling}}
+<dialog class="modal modal-md" id="supplier-payment-modal" data-dialog {{if .OpenPayment}}data-dialog-autopen{{end}} aria-labelledby="supplier-payment-title">
+  <form method="post" action="/importaciones/{{$imp.ID}}/pagos" enctype="multipart/form-data" class="modal-form">
+    <header class="modal-head">
+      <div>
+        <h2 id="supplier-payment-title">{{if eq $imp.PaymentStatus "por_conciliar"}}Conciliar pago histórico{{else}}Registrar pago a proveedor{{end}}</h2>
+        <p>{{$imp.Vendor}}{{if $imp.InvoiceNumber}} · {{$imp.InvoiceNumber}}{{end}} · saldo ${{money $imp.PayableBalance}}</p>
+      </div>
+      <button type="button" class="icon-btn" data-dialog-close aria-label="Cerrar">×</button>
+    </header>
+    <div class="modal-body">
+      <div class="finance-inline">
+        <span>Total <strong>${{money $imp.PayableTotalUSDCents}}</strong></span>
+        <span>Pagado <strong>${{money $imp.PaidUSDCents}}</strong></span>
+        <span>Saldo <strong>${{money $imp.PayableBalance}}</strong></span>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>Monto <b class="req">*</b></span>
+          <input name="amount" value="{{money $imp.PayableBalance}}" inputmode="decimal" required>
+        </label>
+        <label class="field"><span>Moneda</span>
+          <select name="currency">
+            <option value="USD">USD</option>
+            <option value="VES">Bolívares</option>
+          </select>
+        </label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>Tasa (solo Bs.)</span><input name="rate" inputmode="decimal" placeholder="Opcional"></label>
+        <label class="field"><span>Fecha del pago</span><input type="date" name="paid_at" value="{{if $imp.ReceiptDate}}{{dateInput $imp.ReceiptDate}}{{else}}{{today}}{{end}}"></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>Método</span>
+          <select name="method">
+            <option value="transferencia">Transferencia</option>
+            <option value="efectivo_usd">Efectivo USD</option>
+            <option value="efectivo_ves">Efectivo Bs.</option>
+            <option value="zelle">Zelle</option>
+            <option value="pago_movil">Pago móvil</option>
+            <option value="tarjeta">Tarjeta</option>
+            <option value="conciliacion">Conciliación histórica</option>
+          </select>
+        </label>
+        <label class="field"><span>Referencia</span><input name="reference" placeholder="N.º de operación"></label>
+      </div>
+      <label class="field"><span>Comprobante (opcional)</span>
+        <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,image/gif">
+      </label>
+      <p class="hint">Si la factura ya estaba pagada, usa el monto completo y la fecha real. Puedes adjuntar la imagen del comprobante ahora o después.</p>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-soft" type="button" data-dialog-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Registrar pago</button>
+    </footer>
+  </form>
+</dialog>
+{{end}}
+{{end}}
+{{end}}
 {{end}}

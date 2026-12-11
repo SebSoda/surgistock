@@ -1,0 +1,287 @@
+{{define "content"}}
+<div class="page page-tight ledger-page">
+  <div class="page-head tight">
+    <div>
+      <h1>Libro contable</h1>
+      <p class="muted small">Cobros, pagos a proveedores, cuentas pendientes y resultado por producto.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-soft btn-sm" href="/documentos">Documentos</a>
+      <a class="btn btn-soft btn-sm" href="/cuentas-por-cobrar">Por cobrar</a>
+      <a class="btn btn-primary btn-sm" href="{{if .All}}/libro-contable.csv?todo=1{{else}}/libro-contable.csv?mes={{.Month}}{{end}}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Exportar CSV
+      </a>
+    </div>
+  </div>
+
+  <form class="card card-tight filters" method="get" action="/libro-contable">
+    <div class="filters-row">
+      <label class="field">
+        <span>Período</span>
+        <input type="month" name="mes" value="{{if not .All}}{{.Month}}{{end}}">
+      </label>
+      <div class="toolbar">
+        <button class="btn btn-primary btn-sm" type="submit">Aplicar</button>
+        <a class="btn btn-soft btn-sm" href="/libro-contable">Mes actual</a>
+        <a class="btn btn-ghost btn-sm" href="/libro-contable?todo=1">Todo el historial</a>
+      </div>
+      <span class="muted small ledger-range">{{.RangeLabel}}</span>
+    </div>
+  </form>
+
+  <div class="ledger-kpis">
+    <div class="ledger-kpi">
+      <span class="ledger-kpi-label">Saldo inicial</span>
+      <strong class="ledger-kpi-value">${{money .Opening}}</strong>
+      <span class="ledger-kpi-foot">antes del período</span>
+    </div>
+    <div class="ledger-kpi ledger-kpi-in">
+      <span class="ledger-kpi-label">Entradas</span>
+      <strong class="ledger-kpi-value">${{money .Totals.In}}</strong>
+      <span class="ledger-kpi-foot">cobros de clientes</span>
+    </div>
+    <div class="ledger-kpi ledger-kpi-out">
+      <span class="ledger-kpi-label">Salidas</span>
+      <strong class="ledger-kpi-value">${{money .Totals.Out}}</strong>
+      <span class="ledger-kpi-foot">pagos a proveedores</span>
+    </div>
+    <div class="ledger-kpi ledger-kpi-highlight">
+      <span class="ledger-kpi-label">Saldo final</span>
+      <strong class="ledger-kpi-value">${{money .Closing}}</strong>
+      <span class="ledger-kpi-foot">entradas − salidas</span>
+    </div>
+    <div class="ledger-kpi">
+      <span class="ledger-kpi-label">Por cobrar</span>
+      <strong class="ledger-kpi-value ledger-kpi-warn">${{money .ReceivableTotal}}</strong>
+      <span class="ledger-kpi-foot">facturas con saldo</span>
+    </div>
+  </div>
+
+  <div class="ledger-grid">
+    <section class="card table-card ledger-movements" aria-labelledby="ledger-movements-title">
+      <div class="card-head padded">
+        <div>
+          <h2 class="card-title" id="ledger-movements-title">Movimientos de dinero</h2>
+          <span class="card-subtitle">{{len .Entries}} movimiento{{if ne (len .Entries) 1}}s{{end}} en el período</span>
+        </div>
+        <span class="tag tag-primary">Saldo ${{money .Closing}}</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table compact ledger-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Operación</th>
+              <th>Contraparte</th>
+              <th>Método</th>
+              <th class="right">Entrada</th>
+              <th class="right">Salida</th>
+              <th class="right">Saldo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Entries}}
+            <tr>
+              <td class="small nowrap">{{date .Date}}</td>
+              <td>
+                {{if eq .Kind "cobro"}}<span class="tag tag-ok">Cobro</span>
+                {{else}}<span class="tag danger-tag">Pago a proveedor</span>{{end}}
+              </td>
+              <td class="small">
+                {{if .DocumentID}}<a class="mono" href="/documentos/{{.DocumentID}}">{{.Reference}}</a>
+                {{else if .ImportID}}<a class="mono" href="/importaciones/{{.ImportID}}">{{.Reference}}</a>
+                {{else}}{{.Reference}}{{end}}
+              </td>
+              <td class="small">{{if .Party}}{{.Party}}{{else}}<span class="muted">—</span>{{end}}</td>
+              <td class="small">{{if .Method}}{{payMethod .Method}}{{else}}<span class="muted">—</span>{{end}}</td>
+              <td class="right mono {{if gt .InUSD 0}}ok-text{{end}}">{{if gt .InUSD 0}}${{money .InUSD}}{{else}}<span class="muted">—</span>{{end}}</td>
+              <td class="right mono {{if gt .OutUSD 0}}danger-text{{end}}">{{if gt .OutUSD 0}}${{money .OutUSD}}{{else}}<span class="muted">—</span>{{end}}</td>
+              <td class="right mono strong">${{money .BalanceUSD}}</td>
+            </tr>
+            {{else}}
+            <tr><td colspan="8" class="muted small">No hay movimientos de dinero en este período.</td></tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="ledger-side">
+      <section class="card card-tight" aria-labelledby="ledger-receivables-title">
+        <div class="card-head">
+          <h2 class="card-title" id="ledger-receivables-title">Flujo esperado por cobrar</h2>
+          <span class="tag tag-warn">${{money .ReceivableTotal}}</span>
+        </div>
+        <div class="ledger-aging">
+          {{range .Aging}}
+          <div class="ledger-aging-row">
+            <span>{{.Label}}</span>
+            <span class="muted small">{{.Count}} factura{{if ne .Count 1}}s{{end}}</span>
+            <strong class="mono">${{money .Total}}</strong>
+          </div>
+          {{end}}
+        </div>
+        <div class="ledger-party-list">
+          {{range .Receivables}}
+          <a class="ledger-party" href="/documentos/{{.ID}}">
+            <span class="ledger-party-main">
+              <strong>{{if .CustomerName}}{{.CustomerName}}{{else}}Consumidor final{{end}}</strong>
+              <small>{{.InternalNumber}} · {{if .IssuedAt}}{{date .IssuedAt}}{{else}}{{date .CreatedAt}}{{end}}</small>
+            </span>
+            <span class="mono strong">${{money .BalanceUSD}}</span>
+          </a>
+          {{else}}
+          <p class="muted small">No hay facturas pendientes de cobro.</p>
+          {{end}}
+        </div>
+      </section>
+
+      <section class="card card-tight" aria-labelledby="ledger-payables-title">
+        <div class="card-head">
+          <h2 class="card-title" id="ledger-payables-title">Por pagar</h2>
+          <span class="tag danger-tag">${{money .PayableTotal}}</span>
+        </div>
+        {{if .Reconcile}}
+        <p class="hint tight">Histórico por conciliar: ${{money .ReconcileTotal}} en {{len .Reconcile}} factura{{if ne (len .Reconcile) 1}}s{{end}}.</p>
+        {{end}}
+        <div class="ledger-party-list">
+          {{range .Payables}}
+          <a class="ledger-party" href="/importaciones/{{.ImportID}}">
+            <span class="ledger-party-main">
+              <strong>{{if .Vendor}}{{.Vendor}}{{else}}Proveedor{{end}}</strong>
+              <small>{{if .InvoiceNumber}}{{.InvoiceNumber}}{{else}}{{.ImportID}}{{end}} · {{supplierPayStatus .Status}}</small>
+            </span>
+            <span class="mono strong">${{money .Balance}}</span>
+          </a>
+          {{else}}
+          <p class="muted small">No hay facturas de compra pendientes.</p>
+          {{end}}
+        </div>
+
+        {{if or .User.CanWriteReceipts .User.CanWriteBilling}}
+        {{if .Reconcile}}
+        <details class="ledger-reconcile">
+          <summary>Conciliar históricas ({{len .Reconcile}})</summary>
+          <form method="post" action="/proveedores/conciliar" class="ledger-reconcile-form">
+            <p class="hint tight">Marca las facturas que ya pagaste. Se registrará el pago completo con la fecha de la factura y podrás adjuntar comprobantes después.</p>
+            <div class="ledger-check-list">
+              {{range .Reconcile}}
+              <label class="check">
+                <input type="checkbox" name="imports" value="{{.ImportID}}">
+                <span>{{if .InvoiceNumber}}{{.InvoiceNumber}}{{else}}{{.ImportID}}{{end}} · {{.Vendor}} · ${{money .Balance}}</span>
+              </label>
+              {{end}}
+            </div>
+            <div class="field-row">
+              <label class="field"><span>Método</span>
+                <select name="method">
+                  <option value="conciliacion">Conciliación histórica</option>
+                  <option value="transferencia">Transferencia</option>
+                  <option value="efectivo_usd">Efectivo USD</option>
+                  <option value="efectivo_ves">Efectivo Bs.</option>
+                  <option value="pago_movil">Pago móvil</option>
+                </select>
+              </label>
+              <label class="field"><span>Fecha (opcional)</span><input type="date" name="paid_at"></label>
+            </div>
+            <button class="btn btn-soft btn-sm" type="submit">Marcar seleccionadas como pagadas</button>
+          </form>
+        </details>
+        {{end}}
+        {{end}}
+      </section>
+
+      <section class="card card-tight" aria-labelledby="ledger-expected-title">
+        <div class="card-head">
+          <h2 class="card-title" id="ledger-expected-title">Compras previstas</h2>
+          <span class="tag">${{money .ExpectedTotal}}</span>
+        </div>
+        <p class="hint tight">Estimado al costo actual por stock bajo y pedidos pendientes. No es una factura.</p>
+        <div class="ledger-party-list">
+          {{range .Expected}}
+          <a class="ledger-party" href="/productos/{{.ProductID}}">
+            <span class="ledger-party-main">
+              <strong>{{.Name}}</strong>
+              <small>{{.SKU}} · {{.Quantity}} u. · {{.Reason}}</small>
+            </span>
+            <span class="mono strong">${{money .Total}}</span>
+          </a>
+          {{else}}
+          <p class="muted small">No hay reposiciones estimadas.</p>
+          {{end}}
+        </div>
+      </section>
+
+      <section class="card card-tight ledger-quotes">
+        <div class="card-head">
+          <h2 class="card-title">Cotizaciones abiertas</h2>
+          <span class="tag tag-primary">${{money .OpenQuotesTotal}}</span>
+        </div>
+        <p class="hint tight">Pipeline comercial. No se cuenta como caja hasta emitir la factura y cobrarla.</p>
+        <a class="btn btn-soft btn-sm" href="/documentos?tipo=presupuesto">Ver cotizaciones</a>
+      </section>
+    </aside>
+  </div>
+
+  <section class="card table-card" aria-labelledby="ledger-products-title">
+    <div class="card-head padded">
+      <div>
+        <h2 class="card-title" id="ledger-products-title">Resultado por producto</h2>
+        <span class="card-subtitle">Ingresos netos y costo de mercancía vendida en el período</span>
+      </div>
+      <span class="muted small">{{len .Products}} línea{{if ne (len .Products) 1}}s{{end}}</span>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table compact">
+        <thead>
+          <tr>
+            <th>Producto / servicio</th>
+            <th>Categoría</th>
+            <th class="right">Unidades</th>
+            <th class="right">Ingresos</th>
+            {{if .CanSeeCosts}}<th class="right">Costo</th><th class="right">Margen</th>{{end}}
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Products}}
+          <tr>
+            <td>
+              <div class="movement-copy">
+                <strong>{{.Name}}</strong>
+                <span class="muted small">{{if .SKU}}{{.SKU}}{{else}}Servicio / operación{{end}}</span>
+              </div>
+            </td>
+            <td class="small">{{if .CategoryName}}{{.CategoryName}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td class="right mono">{{.Units}}</td>
+            <td class="right mono">${{money .RevenueUSD}}</td>
+            {{if $.CanSeeCosts}}
+            <td class="right mono">${{money .CostUSD}}</td>
+            <td class="right mono strong {{if lt .MarginUSD 0}}danger-text{{else}}ok-text{{end}}">${{money .MarginUSD}}</td>
+            {{end}}
+          </tr>
+          {{else}}
+          <tr><td colspan="{{if .CanSeeCosts}}6{{else}}4{{end}}" class="muted small">No hay ventas registradas en el período.</td></tr>
+          {{end}}
+        </tbody>
+        {{if .Products}}
+        <tfoot>
+          <tr>
+            <td colspan="2" class="right strong">Totales</td>
+            <td class="right mono strong">{{.ProductUnits}}</td>
+            <td class="right mono strong">${{money .ProductRevenue}}</td>
+            {{if .CanSeeCosts}}
+            <td class="right mono strong">${{money .ProductCost}}</td>
+            <td class="right mono strong {{if lt .ProductMargin 0}}danger-text{{else}}ok-text{{end}}">${{money .ProductMargin}}</td>
+            {{end}}
+          </tr>
+        </tfoot>
+        {{end}}
+      </table>
+    </div>
+  </section>
+
+  <p class="hint ledger-note">Las compras se registran como salida de caja cuando pagas la factura al proveedor. “Por pagar” incluye facturas pendientes y parciales. Las facturas históricas se muestran como “por conciliar” hasta que confirmes su pago.</p>
+</div>
+{{end}}

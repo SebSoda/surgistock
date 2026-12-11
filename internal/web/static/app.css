@@ -2580,3 +2580,224 @@ dialog.modal::backdrop {
   .segmented a, .segmented button { flex: 1 1 auto; text-align: center; }
   .top-empty-hint { max-width: 100%; }
 }
+
+/* ============================================
+   Libro contable y pagos a proveedores
+   ============================================ */
+.ledger-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ledger-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 112px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+}
+.ledger-kpi-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #94A3B8;
+}
+.ledger-kpi-value {
+  font-family: var(--display);
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.15;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ledger-kpi-foot { margin-top: auto; font-size: 11px; color: var(--muted); }
+.ledger-kpi-in .ledger-kpi-value { color: #047857; }
+.ledger-kpi-out .ledger-kpi-value { color: #B91C1C; }
+.ledger-kpi-warn { color: #B45309; }
+.dark .ledger-kpi-in .ledger-kpi-value { color: #6EE7B7; }
+.dark .ledger-kpi-out .ledger-kpi-value { color: #FCA5A5; }
+.dark .ledger-kpi-warn { color: #FCD34D; }
+.ledger-kpi-highlight {
+  background: linear-gradient(140deg, #059669 0%, #0F766E 100%);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 18px 34px -24px rgba(5, 150, 105, .7);
+}
+.ledger-kpi-highlight .ledger-kpi-label { color: rgba(255, 255, 255, .78); }
+.ledger-kpi-highlight .ledger-kpi-value { color: #fff; }
+.ledger-kpi-highlight .ledger-kpi-foot { color: rgba(255, 255, 255, .84); }
+
+.ledger-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.35fr) minmax(290px, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.ledger-movements { margin-bottom: 0; border-radius: 16px; }
+.ledger-table { min-width: 860px; }
+.ledger-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ledger-side .card { margin-bottom: 0; }
+.ledger-range { margin-left: auto; align-self: center; }
+.ledger-aging {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #F8FAFC;
+  border: 1px solid #EEF2F6;
+}
+.dark .ledger-aging { background: rgba(255, 255, 255, .03); border-color: var(--border); }
+.ledger-aging-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.ledger-aging-row + .ledger-aging-row { border-top: 1px dashed var(--border); }
+.ledger-party-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 230px;
+  overflow-y: auto;
+  margin: 4px 0 8px;
+}
+.ledger-party {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 2px;
+  border-bottom: 1px solid #F1F5F9;
+  color: var(--text);
+}
+.dark .ledger-party { border-bottom-color: #1E293B; }
+.ledger-party:last-child { border-bottom: 0; }
+.ledger-party:hover { color: var(--primary-dark); }
+.dark .ledger-party:hover { color: #6EE7B7; }
+.ledger-party-main { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+.ledger-party-main strong { font-size: 12.5px; font-weight: 600; }
+.ledger-party-main small { font-size: 10.5px; color: var(--muted); }
+.ledger-party .mono { font-size: 12px; white-space: nowrap; }
+.ledger-reconcile {
+  margin-top: 10px;
+  border-top: 1px dashed var(--border);
+  padding-top: 10px;
+}
+.ledger-reconcile > summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--primary-dark);
+}
+.ledger-reconcile > summary::-webkit-details-marker { display: none; }
+.ledger-reconcile > summary::before { content: "› "; }
+.ledger-reconcile[open] > summary::before { content: "⌄ "; }
+.ledger-reconcile-form { margin-top: 10px; }
+.ledger-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 190px;
+  overflow-y: auto;
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #F8FAFC;
+}
+.dark .ledger-check-list { background: rgba(255, 255, 255, .03); }
+.ledger-check-list .check { align-items: flex-start; font-size: 11.5px; }
+.ledger-check-list .check input { margin-top: 2px; }
+.ledger-quotes { display: flex; flex-direction: column; gap: 6px; }
+.ledger-note {
+  max-width: 920px;
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: #F8FAFC;
+}
+.dark .ledger-note { background: rgba(255, 255, 255, .03); }
+
+/* Resumen financiero de una factura de compra */
+.finance-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+.finance-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #F8FAFC;
+}
+.dark .finance-item { background: rgba(255, 255, 255, .03); }
+.finance-item span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: #94A3B8;
+}
+.finance-item strong {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+.finance-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.finance-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #F8FAFC;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dark .finance-inline { background: rgba(255, 255, 255, .03); }
+.finance-inline strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.receipt-attach { gap: 5px; }
+.receipt-attach input[type="file"] {
+  width: 120px;
+  height: auto;
+  padding: 3px 4px;
+  font-size: 10px;
+}
+
+@media (max-width: 1100px) {
+  .ledger-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ledger-grid { grid-template-columns: 1fr; }
+  .ledger-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .ledger-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ledger-side { display: flex; }
+  .finance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .ledger-kpis { grid-template-columns: 1fr; }
+  .finance-grid { grid-template-columns: 1fr; }
+  .ledger-kpi { min-height: 96px; }
+}
